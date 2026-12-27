@@ -1,0 +1,79 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/fery-core",
+    "crates/fery-import",
+    "crates/fery-cloud",
+    "crates/fery-sftp",
+    "crates/fery-transfer",
+    "apps/cli",
+]
+
+[workspace.package]
+version = "0.1.0-alpha.1"
+edition = "2024"
+license = "MIT"
+authors = ["TargetZero1", "Fery Contributors"]
+repository = "https://github.com/TargetZero1/fery"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace.dependencies]
+# Internal workspace crates
+fery-core = { path = "crates/fery-core" }
+fery-import = { path = "crates/fery-import" }
+fery-cloud = { path = "crates/fery-cloud" }
+fery-sftp = { path = "crates/fery-sftp" }
+fery-transfer = { path = "crates/fery-transfer" }
+
+# Async & core utilities
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "io-util", "sync", "time", "net"] }
+async-trait = "0.1"
+futures = "0.3"
+bytes = "1"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+clap = { version = "4", features = ["derive"] }
+directories = "6"
+blake3 = "1"
+quick-xml = "0.37"
+moka = { version = "0.12", features = ["future"] }
+
+# Storage & SSH/SFTP engines
+opendal = { version = "0.60", default-features = false, features = ["services-fs", "services-s3", "services-webdav"] }
+russh = { version = "0.65", default-features = false, features = ["ring"] }
+russh-sftp = "4.0"
+
+# Testing
+tempfile = "3"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"
+overflow-checks = true
+
+# Keep hot I/O, transfer, protocol & hashing crates at max speed (-O3)
+[profile.release.package.fery-core]
+opt-level = 3
+[profile.release.package.fery-cloud]
+opt-level = 3
+[profile.release.package.fery-sftp]
+opt-level = 3
+[profile.release.package.fery-transfer]
+opt-level = 3
+[profile.release.package.opendal]
+opt-level = 3
+[profile.release.package.russh]
+opt-level = 3
+[profile.release.package.blake3]
+opt-level = 3

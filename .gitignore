@@ -1,0 +1,16 @@
+# Rust build outputs (Cargo.lock is intentionally tracked!)
+/target/
+**/*.rs.bk
+*.pdb
+
+# Local configuration & secrets
+.env
+.env.*
+profiles.toml
+*.local.toml
+
+# Logs & OS junk
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

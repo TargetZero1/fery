@@ -1,0 +1,40 @@
+name: Bug Report
+description: Report a bug, transfer error, importer mismatch, or security-safe regression.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Concise summary of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Crate / Area
+      options:
+        - fery-core (URI, models, atomic I/O, profile store)
+        - fery-import (SSH config, AWS/R2, FileZilla XML)
+        - fery-cloud (OpenDAL S3/R2/B2/MinIO/WebDAV/FS)
+        - fery-sftp (russh / russh-sftp)
+        - fery-transfer (parallel queue, BLAKE3 verification)
+        - fery CLI
+        - Documentation / CI
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "Windows 11 x64 / macOS 15 arm64 / Ubuntu 24.04 — fery 0.1.0-alpha.1"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction (NO real credentials!)
+      description: Commands, anonymized config snippet, or dummy fixture that reproduces the issue.
+    validations:
+      required: true
