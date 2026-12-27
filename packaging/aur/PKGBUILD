@@ -1,6 +1,6 @@
 # Maintainer: TargetZero1 <https://github.com/TargetZero1/fery>
 pkgname=fery-bin
-pkgver=0.2.0
+pkgver=0.3.0
 pkgrel=1
 pkgdesc='Pure-Rust SFTP, S3, R2, MinIO and WebDAV dual-pane file transfer studio and CLI'
 arch=('x86_64')
@@ -16,7 +16,7 @@ source=(
 )
 noextract=("Fery_${pkgver}_amd64.deb")
 sha256sums=(
-  'REPLACE_WITH_RELEASE_SHA256'
+  'REPLACE_WITH_LINUX_RELEASE_SHA256'
   'SKIP'
 )
 

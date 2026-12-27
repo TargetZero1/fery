@@ -15,6 +15,7 @@
   <url type="homepage">https://github.com/TargetZero1/fery</url>
   <url type="bugtracker">https://github.com/TargetZero1/fery/issues</url>
   <releases>
+    <release version="0.3.0" date="2026-12-28"/>
     <release version="0.2.0" date="2026-12-28"/>
   </releases>
 </component>

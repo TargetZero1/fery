@@ -2,7 +2,7 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>fery</id>
-    <version>0.2.0</version>
+    <version>0.3.0</version>
     <title>Fery</title>
     <authors>TargetZero1</authors>
     <owners>TargetZero1</owners>
@@ -12,7 +12,7 @@
     <docsUrl>https://github.com/TargetZero1/fery#readme</docsUrl>
     <licenseUrl>https://github.com/TargetZero1/fery/blob/main/LICENSE</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
-    <releaseNotes>https://github.com/TargetZero1/fery/releases/tag/v0.2.0</releaseNotes>
+    <releaseNotes>https://github.com/TargetZero1/fery/releases/tag/v0.3.0</releaseNotes>
     <tags>fery sftp s3 r2 minio webdav filezilla file-transfer rust</tags>
     <summary>Pure-Rust, zero-adware SFTP, S3, Cloudflare R2 and cloud file transfer studio and CLI.</summary>
     <description>Fery is a lightweight, zero-adware dual-pane file transfer studio and CLI built in pure Rust (#![forbid(unsafe_code)]) with GPUI, Apache OpenDAL, and russh. Supports SFTP, S3, Cloudflare R2, Backblaze B2, MinIO, WebDAV, and Local transfers with OS keychain integration, Quick Look preview, Edit-on-Save, and BLAKE3 verification.</description>

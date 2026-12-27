@@ -1,13 +1,13 @@
 cask "fery" do
-  version "0.2.0"
+  version "0.3.0"
 
   on_arm do
-    sha256 "REPLACE_WITH_RELEASE_SHA256"
+    sha256 "REPLACE_WITH_MACOS_RELEASE_SHA256"
     url "https://github.com/TargetZero1/fery/releases/download/v#{version}/Fery_#{version}_aarch64-apple-darwin.dmg"
   end
 
   on_intel do
-    sha256 "REPLACE_WITH_RELEASE_SHA256"
+    sha256 "REPLACE_WITH_MACOS_RELEASE_SHA256"
     url "https://github.com/TargetZero1/fery/releases/download/v#{version}/Fery_#{version}_x86_64-apple-darwin.dmg"
   end
 
