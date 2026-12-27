@@ -1,0 +1,197 @@
+use fery_cloud::{CloudBackend, S3Config, WebdavConfig};
+use fery_core::{AuthRef, FeryError, Protocol, RemoteProfile, Result, StorageBackend};
+use fery_import::{ImportResult, import_aws_files, import_filezilla_file, import_ssh_file};
+use fery_sftp::{HostKeyPolicy, SftpAuth, SftpBackend, SftpConfig};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PaneSource {
+    Local(PathBuf),
+    Profile(Box<RemoteProfile>),
+}
+
+impl PaneSource {
+    pub fn display_label(&self) -> String {
+        match self {
+            Self::Local(root) => format!("Local ({})", root.display()),
+            Self::Profile(p) => format!("{} [{}]", p.name, p.protocol.as_str().to_uppercase()),
+        }
+    }
+
+    pub fn protocol_badge(&self) -> &'static str {
+        match self {
+            Self::Local(_) => "LOCAL",
+            Self::Profile(p) => match p.protocol {
+                Protocol::Local => "LOCAL",
+                Protocol::Sftp => "SFTP",
+                Protocol::S3 => "S3",
+                Protocol::R2 => "R2",
+                Protocol::B2 => "B2",
+                Protocol::Minio => "MINIO",
+                Protocol::Webdav => "DAV",
+                Protocol::Ftps => "FTPS",
+            },
+        }
+    }
+}
+
+pub fn default_local_root() -> PathBuf {
+    directories::UserDirs::new()
+        .map(|d| d.home_dir().to_path_buf())
+        .or_else(|| std::env::current_dir().ok())
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+pub async fn open_pane_backend(source: &PaneSource) -> Result<Arc<dyn StorageBackend>> {
+    match source {
+        PaneSource::Local(root) => Ok(Arc::new(CloudBackend::local(root)?)),
+        PaneSource::Profile(profile) => backend_from_profile(profile).await,
+    }
+}
+
+async fn backend_from_profile(profile: &RemoteProfile) -> Result<Arc<dyn StorageBackend>> {
+    match profile.protocol {
+        Protocol::Local => {
+            let root = profile.root.as_deref().unwrap_or(".");
+            Ok(Arc::new(CloudBackend::local(root)?))
+        }
+        Protocol::S3 | Protocol::R2 | Protocol::B2 | Protocol::Minio => {
+            let bucket = profile
+                .bucket
+                .clone()
+                .ok_or_else(|| FeryError::InvalidUri {
+                    uri: profile.name.clone(),
+                    reason: "object storage profile requires bucket".into(),
+                })?;
+            let ak = std::env::var("AWS_ACCESS_KEY_ID").ok();
+            let sk = std::env::var("AWS_SECRET_ACCESS_KEY").ok();
+            let backend = CloudBackend::s3(
+                profile.protocol.as_str(),
+                S3Config {
+                    bucket,
+                    region: profile.region.clone(),
+                    endpoint: profile.endpoint.clone(),
+                    root: profile.root.clone(),
+                    access_key_id: ak,
+                    secret_access_key: sk,
+                },
+            )?;
+            Ok(Arc::new(backend))
+        }
+        Protocol::Webdav => {
+            let endpoint = profile
+                .endpoint
+                .clone()
+                .or_else(|| profile.host.clone())
+                .ok_or_else(|| FeryError::InvalidUri {
+                    uri: profile.name.clone(),
+                    reason: "webdav profile requires endpoint or host".into(),
+                })?;
+            let password = match &profile.auth {
+                AuthRef::EnvVar { var } => std::env::var(var).ok(),
+                _ => None,
+            };
+            let backend = CloudBackend::webdav(WebdavConfig {
+                endpoint,
+                root: profile.root.clone(),
+                username: profile.username.clone(),
+                password,
+            })?;
+            Ok(Arc::new(backend))
+        }
+        Protocol::Sftp => {
+            let host = profile.host.clone().ok_or_else(|| FeryError::InvalidUri {
+                uri: profile.name.clone(),
+                reason: "SFTP profile requires host".into(),
+            })?;
+            let username = profile
+                .username
+                .clone()
+                .ok_or_else(|| FeryError::Auth("SFTP profile requires username".into()))?;
+            let auth = match &profile.auth {
+                AuthRef::SshKeyFile { path } => SftpAuth::KeyFile {
+                    path: path.clone(),
+                    passphrase: None,
+                },
+                AuthRef::EnvVar { var } => {
+                    let pw = std::env::var(var).map_err(|_| {
+                        FeryError::Auth(format!("environment variable '{var}' is not set"))
+                    })?;
+                    SftpAuth::Password(pw)
+                }
+                other => {
+                    return Err(FeryError::Auth(format!(
+                        "SFTP auth '{other:?}' needs a key file or env var reference"
+                    )));
+                }
+            };
+            let mut cfg = SftpConfig::new(host, username, auth);
+            if let Some(port) = profile.port {
+                cfg.port = port;
+            }
+            if let Some(root) = &profile.root {
+                cfg.root = root.clone();
+            }
+            cfg.host_key_policy = HostKeyPolicy::Strict;
+            Ok(Arc::new(SftpBackend::connect(cfg).await?))
+        }
+        Protocol::Ftps => Err(FeryError::Unsupported(
+            "FTPS backend is planned for Phase 4".into(),
+        )),
+    }
+}
+
+pub fn scan_local_configs() -> ImportResult {
+    let mut combined = ImportResult::default();
+    let home = directories::UserDirs::new().map(|d| d.home_dir().to_path_buf());
+
+    if let Some(home) = &home {
+        let ssh_cfg = home.join(".ssh").join("config");
+        if ssh_cfg.exists() {
+            match import_ssh_file(&ssh_cfg) {
+                Ok(res) => combined.merge(res),
+                Err(e) => combined.warnings.push(format!("SSH config: {e}")),
+            }
+        }
+
+        let aws_cfg = home.join(".aws").join("config");
+        let aws_creds = home.join(".aws").join("credentials");
+        if aws_cfg.exists() || aws_creds.exists() {
+            let creds_opt = aws_creds.exists().then_some(aws_creds.as_path());
+            match import_aws_files(&aws_cfg, creds_opt) {
+                Ok(res) => combined.merge(res),
+                Err(e) => combined.warnings.push(format!("AWS config: {e}")),
+            }
+        }
+    }
+
+    let mut fz_candidates = Vec::new();
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        fz_candidates.push(
+            PathBuf::from(appdata)
+                .join("FileZilla")
+                .join("sitemanager.xml"),
+        );
+    }
+    if let Some(home) = &home {
+        fz_candidates.push(
+            home.join(".config")
+                .join("filezilla")
+                .join("sitemanager.xml"),
+        );
+        fz_candidates.push(home.join(".filezilla").join("sitemanager.xml"));
+    }
+
+    for path in fz_candidates {
+        if path.exists() {
+            match import_filezilla_file(&path) {
+                Ok(res) => combined.merge(res),
+                Err(e) => combined.warnings.push(format!("FileZilla XML: {e}")),
+            }
+            break;
+        }
+    }
+
+    combined
+}
