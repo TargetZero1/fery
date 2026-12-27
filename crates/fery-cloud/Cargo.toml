@@ -1,0 +1,22 @@
+[package]
+name = "fery-cloud"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Apache OpenDAL storage backend (local FS, S3/R2/B2/MinIO, WebDAV) with moka metadata caching."
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+fery-core.workspace = true
+moka.workspace = true
+opendal.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio.workspace = true

@@ -1,0 +1,22 @@
+[package]
+name = "fery-transfer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Semaphore-bounded parallel file transfer engine with recursive planning and BLAKE3 verification."
+
+[lints]
+workspace = true
+
+[dependencies]
+blake3.workspace = true
+fery-core.workspace = true
+futures.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+bytes.workspace = true
+fery-cloud.workspace = true
+tempfile.workspace = true

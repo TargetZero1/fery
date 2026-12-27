@@ -1,0 +1,20 @@
+[package]
+name = "fery-sftp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Pure-Rust SSH/SFTP client powered by russh and russh-sftp with TCP_NODELAY and host-key policies."
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+fery-core.workspace = true
+russh.workspace = true
+russh-sftp.workspace = true
+tokio.workspace = true
+tracing.workspace = true

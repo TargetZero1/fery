@@ -1,0 +1,101 @@
+//! `fery` — thin CLI frontend over Fery's pure-Rust transfer and importer crates.
+
+mod commands;
+
+use clap::{Parser, Subcommand};
+use commands::{bench, fs, import, profiles};
+use fery_core::Result;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "fery",
+    version,
+    about = "Pure-Rust, zero-adware SFTP, S3, R2 & cloud file transfer engine"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Debug, Subcommand)]
+enum Commands {
+    /// Import profiles from SSH config, AWS/R2 config, or FileZilla XML (dry-run by default)
+    Import {
+        #[arg(long, value_enum)]
+        from: import::FromSource,
+        #[arg(long)]
+        path: Option<PathBuf>,
+        #[arg(long)]
+        apply: bool,
+    },
+    /// Manage saved connection profiles
+    Profiles {
+        #[command(subcommand)]
+        action: profiles::ProfilesAction,
+    },
+    /// List entries at a local path or profile URI
+    Ls { target: String },
+    /// Inspect metadata for a single file or directory
+    Stat { target: String },
+    /// Create a directory at a local path or profile URI
+    Mkdir { target: String },
+    /// Delete a file or empty directory
+    Rm { target: String },
+    /// Copy a file or directory tree in parallel between two locations
+    Cp {
+        src: String,
+        dst: String,
+        #[arg(long, default_value_t = 8)]
+        parallel: usize,
+        #[arg(long)]
+        verify: bool,
+    },
+    /// Run a self-contained parallel transfer benchmark with BLAKE3 verification
+    Bench {
+        #[arg(long, default_value_t = 200)]
+        files: usize,
+        #[arg(long, default_value_t = 64)]
+        size_kb: usize,
+        #[arg(long, default_value_t = 8)]
+        parallel: usize,
+    },
+}
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .with_target(false)
+        .init();
+
+    let cli = Cli::parse();
+    let result: Result<()> = match cli.command {
+        Commands::Import { from, path, apply } => import::run(from, path.as_deref(), apply),
+        Commands::Profiles { action } => profiles::run(action),
+        Commands::Ls { target } => fs::ls(&target).await,
+        Commands::Stat { target } => fs::stat(&target).await,
+        Commands::Mkdir { target } => fs::mkdir(&target).await,
+        Commands::Rm { target } => fs::rm(&target).await,
+        Commands::Cp {
+            src,
+            dst,
+            parallel,
+            verify,
+        } => fs::cp(&src, &dst, parallel, verify).await,
+        Commands::Bench {
+            files,
+            size_kb,
+            parallel,
+        } => bench::run(files, size_kb, parallel).await,
+    };
+
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("error: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
