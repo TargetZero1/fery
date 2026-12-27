@@ -2,7 +2,7 @@
 
 Fery ships incrementally with verified milestones rather than dumping an untested mega-release on Day 1.
 
-## Phase 0 — Foundation, Engines & CLI (`v0.1.0-alpha`) *(Current)*
+## Phase 0 — Foundation, Engines & CLI (`v0.1.0-alpha`) *(Complete)*
 - [x] Multi-crate Rust 2024 workspace with `unsafe_code = "forbid"`
 - [x] Tracked `Cargo.lock`, `deny.toml`, SHA-pinned cross-platform CI matrix (Windows/macOS/Linux)
 - [x] ADRs documenting storage/SSH stack, UI spike criteria, and concurrency/caching invariants
@@ -13,12 +13,12 @@ Fery ships incrementally with verified milestones rather than dumping an unteste
 - [x] `fery-transfer`: semaphore-bounded parallel transfers + BLAKE3 verification + progress stream
 - [x] `fery` CLI (`import`, `profiles`, `ls`, `stat`, `mkdir`, `rm`, `cp`, `bench`)
 
-## Phase 1 — Native UI Framework Spike (`v0.1.x`)
-- [ ] Build a single throwaway dual-pane file-list benchmark in **GPUI** vs. **Iced**
-- [ ] Measure scrolling FPS on 100,000 synthetic entries, idle RAM, cold-start ms, and Windows/macOS/Linux build ergonomics
-- [ ] Lock the UI decision by updating `docs/adr/002-ui-framework-choice.md`
+## Phase 1 — Native UI Framework Spike (`v0.1.x`) *(Complete)*
+- [x] Build a single throwaway dual-pane file-list benchmark in **GPUI** vs. **Iced**
+- [x] Measure scrolling FPS on 100,000 synthetic entries, idle RAM, cold-start ms, and Windows build ergonomics
+- [x] Lock the UI decision (`GPUI 0.3.x`) by updating `docs/adr/002-ui-framework-choice.md`
 
-## Phase 2 — Dual-Pane Desktop Studio (`v0.2.0`)
+## Phase 2 — Dual-Pane Desktop Studio (`v0.2.0`) *(Current)*
 - [ ] Local ↔ SFTP / S3 / R2 / MinIO side-by-side panes with keyboard navigation
 - [ ] Drag-and-drop queue with live throughput sparkline, pause/resume/retry
 - [ ] 1-click onboarding importer wizard (`~/.ssh/config`, FileZilla, `~/.aws`)
