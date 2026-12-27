@@ -11,7 +11,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0-alpha.1"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 authors = ["TargetZero1", "Fery Contributors"]
@@ -55,6 +55,7 @@ russh-sftp = "4.0"
 # Desktop UI
 gpui = "0.3.0"
 gpui_platform = "0.3.0"
+notify = "8.2.2"
 
 # Testing
 tempfile = "3"

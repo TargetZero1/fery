@@ -2,8 +2,8 @@
 
 use fery_cloud::{CloudBackend, S3Config, WebdavConfig};
 use fery_core::{
-    AuthRef, EntryKind, FeryError, FeryUri, ProfileStore, Protocol, RemoteProfile, Result,
-    StorageBackend,
+    AuthRef, EntryKind, FeryError, FeryUri, KeychainStore, ProfileStore, Protocol, RemoteProfile,
+    Result, StorageBackend,
 };
 use fery_sftp::{HostKeyPolicy, SftpAuth, SftpBackend, SftpConfig};
 use fery_transfer::{TransferEngine, TransferOptions};
@@ -150,8 +150,20 @@ async fn backend_from_profile(profile: &RemoteProfile) -> Result<Arc<dyn Storage
                     uri: profile.name.clone(),
                     reason: "object storage profile requires `bucket`".into(),
                 })?;
-            let ak = std::env::var("AWS_ACCESS_KEY_ID").ok();
-            let sk = std::env::var("AWS_SECRET_ACCESS_KEY").ok();
+            let (mut ak, mut sk) = (
+                std::env::var("AWS_ACCESS_KEY_ID").ok(),
+                std::env::var("AWS_SECRET_ACCESS_KEY").ok(),
+            );
+            if let AuthRef::KeychainRef { service, account } = &profile.auth {
+                let raw = KeychainStore::get_secret(service, account)?;
+                let (k, s) = KeychainStore::parse_key_pair(&raw).ok_or_else(|| {
+                    FeryError::Auth(
+                        "S3 keychain secret must be formatted as ACCESS_KEY:SECRET_KEY".into(),
+                    )
+                })?;
+                ak = Some(k);
+                sk = Some(s);
+            }
             let backend = CloudBackend::s3(
                 profile.protocol.as_str(),
                 S3Config {
@@ -176,6 +188,9 @@ async fn backend_from_profile(profile: &RemoteProfile) -> Result<Arc<dyn Storage
                 })?;
             let password = match &profile.auth {
                 AuthRef::EnvVar { var } => std::env::var(var).ok(),
+                AuthRef::KeychainRef { service, account } => {
+                    Some(KeychainStore::get_secret(service, account)?)
+                }
                 _ => None,
             };
             let backend = CloudBackend::webdav(WebdavConfig {
@@ -204,6 +219,10 @@ async fn backend_from_profile(profile: &RemoteProfile) -> Result<Arc<dyn Storage
                     let pw = std::env::var(var).map_err(|_| {
                         FeryError::Auth(format!("environment variable '{var}' is not set"))
                     })?;
+                    SftpAuth::Password(pw)
+                }
+                AuthRef::KeychainRef { service, account } => {
+                    let pw = KeychainStore::get_secret(service, account)?;
                     SftpAuth::Password(pw)
                 }
                 other => {
