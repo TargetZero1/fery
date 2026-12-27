@@ -1,0 +1,23 @@
+pkgbase = fery-bin
+	pkgdesc = Pure-Rust SFTP, S3, R2, MinIO and WebDAV dual-pane file transfer studio and CLI
+	pkgver = 0.2.0
+	pkgrel = 1
+	url = https://github.com/TargetZero1/fery
+	arch = x86_64
+	license = MIT
+	depends = libxkbcommon
+	depends = wayland
+	depends = fontconfig
+	depends = libxcb
+	depends = vulkan-icd-loader
+	depends = hicolor-icon-theme
+	provides = fery
+	conflicts = fery
+	options = !strip
+	noextract = Fery_0.2.0_amd64.deb
+	source = Fery_0.2.0_amd64.deb::https://github.com/TargetZero1/fery/releases/download/v0.2.0/Fery_0.2.0_amd64.deb
+	source = LICENSE-0.2.0::https://raw.githubusercontent.com/TargetZero1/fery/v0.2.0/LICENSE
+	sha256sums = REPLACE_WITH_RELEASE_SHA256
+	sha256sums = SKIP
+
+pkgname = fery-bin

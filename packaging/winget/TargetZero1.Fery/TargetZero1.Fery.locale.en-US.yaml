@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+
+PackageIdentifier: TargetZero1.Fery
+PackageVersion: 0.2.0
+PackageLocale: en-US
+Publisher: TargetZero1
+PublisherUrl: https://github.com/TargetZero1
+PublisherSupportUrl: https://github.com/TargetZero1/fery/issues
+PackageName: Fery
+PackageUrl: https://github.com/TargetZero1/fery
+License: MIT
+LicenseUrl: https://github.com/TargetZero1/fery/blob/main/LICENSE
+ShortDescription: Pure-Rust, zero-adware SFTP, S3, Cloudflare R2 and cloud file transfer studio and CLI.
+Tags:
+- sftp
+- s3
+- r2
+- minio
+- webdav
+- filezilla
+- file-transfer
+- rust
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

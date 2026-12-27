@@ -18,18 +18,18 @@ Fery ships incrementally with verified milestones rather than dumping an unteste
 - [x] Measure scrolling FPS on 100,000 synthetic entries, idle RAM, cold-start ms, and Windows build ergonomics
 - [x] Lock the UI decision (`GPUI 0.3.x`) by updating `docs/adr/002-ui-framework-choice.md`
 
-## Phase 2 — Dual-Pane Desktop Studio (`v0.2.0`) *(Current)*
+## Phase 2 — Dual-Pane Desktop Studio (`v0.2.0`) *(Complete)*
 - [x] Local ↔ SFTP / S3 / R2 / MinIO side-by-side panes with keyboard navigation
 - [x] Drag-and-drop queue with live throughput sparkline, pause/resume/retry
 - [x] 1-click onboarding importer wizard (`~/.ssh/config`, FileZilla, `~/.aws`)
 - [ ] First public Show HN / `r/rust` / `r/selfhosted` preview release
 
-## Phase 3 — Power Workflows & OS Keychain (`v0.3.0`)
-- [ ] Remote **Edit-on-Save** (watch local temp copy, upload atomically on save)
-- [ ] Remote Quick Look preview (images, JSON, logs, Markdown, text via bounded range reads)
-- [ ] Native OS keychain backend (`keyring`) resolving `AuthRef::KeychainRef`
+## Phase 3 — Power Workflows & OS Keychain (`v0.3.0`) *(Complete)*
+- [x] Remote **Edit-on-Save** (watch local temp copy, upload atomically on save)
+- [x] Remote Quick Look preview (text/JSON/Markdown/logs/hex header via bounded 256 KiB read)
+- [x] Native OS keychain backend (`keyring`) resolving `AuthRef::KeychainRef`
 
-## Phase 4 — Sync Diff, SSH Terminal & More Protocols (`v0.4.0`)
+## Phase 4 — Sync Diff, SSH Terminal & More Protocols (`v0.4.0`) *(Current)*
 - [ ] Visual folder-to-bucket delta sync diff (size/mtime/BLAKE3 preview before apply)
 - [ ] Embedded SSH terminal pane reusing active `russh` session
 - [ ] Expand OpenDAL targets (B2 native, GCS, Azure Blob, FTPS)
@@ -39,6 +39,6 @@ Fery ships incrementally with verified milestones rather than dumping an unteste
 - [ ] Read-only by default, strict bucket/prefix path jail, bounded outputs, secret redaction
 
 ## Phase 6 — `v1.0.0` Production Packaging & Benchmarks
-- [ ] Native signed installers: Windows NSIS/MSI/Portable, macOS `.dmg` (arm64 + x64), Linux `.deb`/AppImage
-- [ ] Package managers: Winget, Scoop, Homebrew
+- [x] Packaging manifests & build scripts: Windows NSIS/Portable/Scoop/Winget/Chocolatey, macOS `.dmg` (arm64 + x64) + Homebrew Cask, Linux `.deb`/AppImage + AUR + Flatpak
+- [ ] Code-signed installers & live release hashes published to package managers
 - [ ] Reproducible head-to-head benchmark scripts comparing Fery vs. FileZilla and Cyberduck

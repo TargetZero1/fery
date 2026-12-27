@@ -4,8 +4,8 @@
 
 *A fast, memory-safe, cross-platform alternative to FileZilla, Cyberduck, WinSCP, and macOS-only Transmit.*
 
-> **Status: `v0.1.0-alpha.1` (Phase 0 — Engine, Importers & CLI)**
-> Fery is being built incrementally in the open. Today's release ships the modular pure-Rust core crates, 1-click importers (SSH config, AWS/R2 profiles, FileZilla XML), parallel BLAKE3-verified transfer engine, and `fery` CLI. The native dual-pane desktop studio follows the Phase 1 GPUI vs. Iced evaluation spike ([`docs/adr/002-ui-framework-choice.md`](docs/adr/002-ui-framework-choice.md)).
+> **Status: `v0.2.0` (Dual-Pane GPUI Desktop Studio, OS Keychain, CLI & Cross-OS Packaging)**
+> Fery ships the modular pure-Rust core crates, native **GPUI `0.3.x`** dual-pane desktop app (204 ms warm start, ~98 MB idle RAM on 100k × 2 entries — see [`docs/adr/002-ui-framework-choice.md`](docs/adr/002-ui-framework-choice.md)), OS keychain integration (`keyring`), Quick Look preview, remote Edit-on-Save, 1-click importers, parallel BLAKE3-verified transfer engine, `fery` CLI, and cross-OS packaging scripts/manifests.
 
 ---
 
@@ -22,10 +22,23 @@
 
 ---
 
-## Quick Start (CLI Alpha)
+## Cross-OS Packaging & Build Scripts
+
+| Platform | Formats / Manifests | Build Script |
+| :--- | :--- | :--- |
+| **Windows (x64)** | Portable `.exe`, NSIS installer, Scoop (`bucket/fery.json`), Winget, Chocolatey | `scripts/build-windows.ps1` |
+| **macOS (arm64 & x64)** | `.app` + `.dmg`, Homebrew Cask (`packaging/homebrew/fery.rb`) | `scripts/build-macos.sh` |
+| **Linux (x64)** | `.deb`, `.AppImage` + `.zsync`, AUR (`packaging/aur/`), Flatpak (`packaging/flatpak/`) | `scripts/package-deb.sh`, `scripts/package-appimage.sh` |
+
+Release artifacts are produced via [`.github/workflows/release.yml`](.github/workflows/release.yml) with SHA-pinned Actions and `SHA256SUMS.txt`. Package manager manifests ship with `REPLACE_WITH_RELEASE_SHA256` placeholders until the first tagged release is published.
+
+## Quick Start (Desktop & CLI)
 
 ```bash
-# Inspect version and available commands
+# Run the native GPUI dual-pane desktop app
+cargo run --release -p fery-desktop
+
+# Inspect CLI version and available commands
 fery --help
 
 # Preview importing existing SSH, AWS/R2, or FileZilla configs (dry-run by default)

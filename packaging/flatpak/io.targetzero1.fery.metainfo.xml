@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.targetzero1.fery</id>
+  <name>Fery</name>
+  <summary>Pure-Rust SFTP, S3, R2, MinIO and WebDAV dual-pane transfer studio</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>
+      Fery is a fast, memory-safe, zero-adware dual-pane file transfer studio and CLI
+      built in pure Rust with GPUI, Apache OpenDAL, and russh.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.targetzero1.fery.desktop</launchable>
+  <url type="homepage">https://github.com/TargetZero1/fery</url>
+  <url type="bugtracker">https://github.com/TargetZero1/fery/issues</url>
+  <releases>
+    <release version="0.2.0" date="2026-12-28"/>
+  </releases>
+</component>

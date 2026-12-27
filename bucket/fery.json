@@ -1,0 +1,51 @@
+{
+    "version": "0.2.0",
+    "description": "Pure-Rust, zero-adware SFTP, S3, Cloudflare R2, MinIO & WebDAV dual-pane transfer studio and CLI.",
+    "homepage": "https://github.com/TargetZero1/fery",
+    "license": "MIT",
+    "suggest": {
+        "vcredist": "extras/vcredist2022"
+    },
+    "architecture": {
+        "64bit": {
+            "url": [
+                "https://github.com/TargetZero1/fery/releases/download/v0.2.0/Fery-Portable.exe",
+                "https://github.com/TargetZero1/fery/releases/download/v0.2.0/fery-cli.exe"
+            ],
+            "hash": [
+                "REPLACE_WITH_RELEASE_SHA256",
+                "REPLACE_WITH_RELEASE_SHA256"
+            ]
+        }
+    },
+    "bin": [
+        [
+            "fery-cli.exe",
+            "fery"
+        ],
+        [
+            "Fery-Portable.exe",
+            "fery-desktop"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "Fery-Portable.exe",
+            "Fery"
+        ]
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": [
+                    "https://github.com/TargetZero1/fery/releases/download/v$version/Fery-Portable.exe",
+                    "https://github.com/TargetZero1/fery/releases/download/v$version/fery-cli.exe"
+                ],
+                "hash": {
+                    "url": "https://github.com/TargetZero1/fery/releases/download/v$version/SHA256SUMS.txt"
+                }
+            }
+        }
+    }
+}

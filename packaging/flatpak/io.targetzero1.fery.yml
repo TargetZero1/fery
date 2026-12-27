@@ -1,0 +1,28 @@
+id: io.targetzero1.fery
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: fery-desktop
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --share=network
+  - --device=dri
+  - --filesystem=home
+  - --talk-name=org.freedesktop.secrets
+modules:
+  - name: fery
+    buildsystem: simple
+    build-commands:
+      - bsdtar -O -xf Fery_amd64.deb 'data.tar.*' | bsdtar -C /app --strip-components=2 -xJf - usr/
+      - install -Dm644 io.targetzero1.fery.metainfo.xml /app/share/metainfo/io.targetzero1.fery.metainfo.xml
+    sources:
+      - type: file
+        dest-filename: Fery_amd64.deb
+        url: https://github.com/TargetZero1/fery/releases/download/v0.2.0/Fery_0.2.0_amd64.deb
+        sha256: REPLACE_WITH_RELEASE_SHA256
+        only-arches:
+          - x86_64
+      - type: file
+        path: io.targetzero1.fery.metainfo.xml

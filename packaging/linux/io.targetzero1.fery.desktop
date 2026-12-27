@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Fery
+Comment=Pure-Rust SFTP, S3, R2, MinIO and WebDAV dual-pane file transfer studio
+Exec=fery-desktop
+Icon=fery
+Terminal=false
+Categories=Network;FileTransfer;Utility;
+Keywords=sftp;s3;r2;minio;webdav;ftp;filezilla;transfer;
+StartupWMClass=fery-desktop

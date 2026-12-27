@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
+### Added
+- **GPUI dual-pane desktop studio (`apps/desktop`, `fery-desktop`):** Side-by-side `Local` / `SFTP` / `S3` / `R2` / `B2` / `MinIO` / `WebDAV` browser built on GPUI `0.3.x` with `uniform_list` virtualization, sortable columns, Dark/Light theme, Settings modal (`Ctrl+,`), Command Palette (`Ctrl+K`) with keyboard navigation, live active-pane filter (`/` or `Ctrl+F`), confirm-before-delete, cross-pane drag-and-drop, and 1-click SSH/AWS/FileZilla onboarding importer (`Ctrl+I`).
+- **Transfer pause, resume & cancel (`fery-core`, `fery-transfer`):** Added `FeryError::Cancelled`, `TransferControl`, `TransferEngine::copy_tree_with_control`, and live queue controls with a 48-sample throughput sparkline.
+- **Native OS keychain (`fery-core`):** Added `KeychainStore` (`keyring 3.6.3`: Windows Credential Manager, macOS Keychain, Linux Secret Service with pure-Rust crypto) and wired `AuthRef::KeychainRef` across CLI and desktop backends for SFTP, WebDAV, and S3-compatible profiles.
+- **Quick Look preview & remote Edit-on-Save (`apps/desktop`):** Bounded 256 KiB UTF-8/hex preview modal (`Space`), plus safe atomic temp staging, OS default-app launch, `notify` watcher debounce, and BLAKE3 change-checked auto-upload on save (`Ctrl+E`).
+- **New Connection Profile modal (`Ctrl+N`):** Saves credentials straight to the OS keychain and writes only `AuthRef::KeychainRef` to `profiles.toml`.
+- **Cross-OS packaging & release workflow:** Added `.github/workflows/release.yml` (SHA-pinned matrix for Windows, Linux, macOS arm64 + x64), build scripts (`scripts/build-windows.ps1`, `scripts/build-macos.sh`, `scripts/package-deb.sh`, `scripts/package-appimage.sh`), vector icon (`assets/fery.svg`), and package manifests for Scoop, NSIS, Winget, Chocolatey, Homebrew Cask, AUR, and Flatpak.
+
 ## [0.1.0-alpha.1] - 2026-12-27
 
 ### Added
