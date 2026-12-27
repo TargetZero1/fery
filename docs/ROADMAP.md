@@ -19,9 +19,9 @@ Fery ships incrementally with verified milestones rather than dumping an unteste
 - [x] Lock the UI decision (`GPUI 0.3.x`) by updating `docs/adr/002-ui-framework-choice.md`
 
 ## Phase 2 — Dual-Pane Desktop Studio (`v0.2.0`) *(Current)*
-- [ ] Local ↔ SFTP / S3 / R2 / MinIO side-by-side panes with keyboard navigation
-- [ ] Drag-and-drop queue with live throughput sparkline, pause/resume/retry
-- [ ] 1-click onboarding importer wizard (`~/.ssh/config`, FileZilla, `~/.aws`)
+- [x] Local ↔ SFTP / S3 / R2 / MinIO side-by-side panes with keyboard navigation
+- [x] Drag-and-drop queue with live throughput sparkline, pause/resume/retry
+- [x] 1-click onboarding importer wizard (`~/.ssh/config`, FileZilla, `~/.aws`)
 - [ ] First public Show HN / `r/rust` / `r/selfhosted` preview release
 
 ## Phase 3 — Power Workflows & OS Keychain (`v0.3.0`)
