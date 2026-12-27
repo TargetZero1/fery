@@ -2,8 +2,10 @@
 
 mod app;
 mod app_actions;
+mod app_keys;
 mod app_tools;
 mod connect;
+mod demo;
 mod edit_on_save;
 mod modals_view;
 mod pane_view;
@@ -14,10 +16,13 @@ mod queue_view;
 mod runtime;
 mod settings;
 mod sidebar_view;
+mod ssh_view;
 mod state;
+mod sync_view;
 mod theme;
 
-use app::FeryApp;
+use app::{FeryApp, LaunchConfig};
+use demo::{parse_modal_arg, parse_theme_arg};
 use gpui::{App, Bounds, WindowBounds, WindowOptions, prelude::*, px, size};
 use gpui_platform::application;
 use runtime::TokioBridge;
@@ -29,7 +34,13 @@ fn main() {
         .with_target(false)
         .init();
 
-    let smoke_test = std::env::args().any(|a| a == "--smoke-test");
+    let args: Vec<String> = std::env::args().collect();
+    let cfg = LaunchConfig {
+        smoke_test: args.iter().any(|a| a == "--smoke-test"),
+        demo: args.iter().any(|a| a == "--demo"),
+        theme: parse_theme_arg(&args),
+        modal: parse_modal_arg(&args),
+    };
     let bridge = match TokioBridge::new() {
         Ok(b) => b,
         Err(err) => {
@@ -41,12 +52,22 @@ fn main() {
     application().run(move |cx: &mut App| {
         let bounds = Bounds::centered(None, size(px(1360.0), px(840.0)), cx);
         let bridge_for_view = bridge.clone();
+        let launch_cfg = LaunchConfig {
+            smoke_test: cfg.smoke_test,
+            demo: cfg.demo,
+            theme: cfg.theme,
+            modal: cfg.modal.clone(),
+        };
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(gpui::TitlebarOptions {
+                    title: Some("Fery".into()),
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
-            move |_, cx| cx.new(|cx| FeryApp::new(bridge_for_view, smoke_test, cx)),
+            move |_, cx| cx.new(|cx| FeryApp::new(bridge_for_view, launch_cfg, cx)),
         )
         .detach_and_log_err(cx);
         cx.activate(true);

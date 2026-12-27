@@ -3,5 +3,5 @@
 pub mod backend;
 pub mod cache;
 
-pub use backend::{CloudBackend, S3Config, WebdavConfig};
+pub use backend::{AzblobConfig, CloudBackend, GcsConfig, S3Config, WebdavConfig};
 pub use cache::MetadataCache;

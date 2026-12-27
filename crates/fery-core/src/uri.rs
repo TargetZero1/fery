@@ -58,6 +58,8 @@ impl FeryUri {
             "r2" => parse_remote_uri(raw, Protocol::R2, rest),
             "b2" => parse_remote_uri(raw, Protocol::B2, rest),
             "minio" => parse_remote_uri(raw, Protocol::Minio, rest),
+            "gcs" => parse_remote_uri(raw, Protocol::Gcs, rest),
+            "azblob" => parse_remote_uri(raw, Protocol::Azblob, rest),
             "webdav" => parse_remote_uri(raw, Protocol::Webdav, rest),
             "ftps" => parse_remote_uri(raw, Protocol::Ftps, rest),
             _ => Err(FeryError::InvalidUri {
@@ -230,6 +232,28 @@ mod tests {
                 host: "assets".to_string(),
                 port: None,
                 path: "images/logo.png".to_string(),
+            }
+        );
+
+        assert_eq!(
+            FeryUri::parse("gcs://my-bucket/backups/2026").expect("gcs"),
+            FeryUri::Remote {
+                protocol: Protocol::Gcs,
+                username: None,
+                host: "my-bucket".to_string(),
+                port: None,
+                path: "backups/2026".to_string(),
+            }
+        );
+
+        assert_eq!(
+            FeryUri::parse("azblob://container/logs/app.log").expect("azblob"),
+            FeryUri::Remote {
+                protocol: Protocol::Azblob,
+                username: None,
+                host: "container".to_string(),
+                port: None,
+                path: "logs/app.log".to_string(),
             }
         );
 

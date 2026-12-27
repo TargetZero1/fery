@@ -1,4 +1,5 @@
 use crate::connect::{PaneSource, default_local_root, open_pane_backend};
+use crate::demo::seed_demo_workspace;
 use crate::edit_on_save::EditWatchHandle;
 use crate::modals_view::render_modal;
 use crate::pane_view::render_pane;
@@ -6,17 +7,22 @@ use crate::queue_view::render_queue;
 use crate::runtime::TokioBridge;
 use crate::settings::AppSettings;
 use crate::sidebar_view::render_sidebar;
-use crate::state::{
-    ActiveModal, PaneState, QueueItem, SortKey, ThroughputHistory, palette_items, parent_path,
-};
-use crate::theme::Palette;
+use crate::state::{ActiveModal, PaneState, QueueItem, SortKey, ThroughputHistory, parent_path};
+use crate::theme::{Palette, ThemeMode};
 use fery_core::{Entry, ProfileStore, RemoteProfile, StorageBackend};
-use gpui::{Context, FocusHandle, KeyDownEvent, ScrollStrategy, Window, div, prelude::*, px};
+use gpui::{Context, FocusHandle, Window, div, prelude::*, px};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc;
 
 pub(crate) type ListResult = Result<(Arc<dyn StorageBackend>, Vec<Entry>), String>;
+
+pub struct LaunchConfig {
+    pub smoke_test: bool,
+    pub demo: bool,
+    pub theme: Option<ThemeMode>,
+    pub modal: Option<String>,
+}
 
 pub struct FeryApp {
     pub(crate) bridge: TokioBridge,
@@ -40,8 +46,11 @@ pub struct FeryApp {
 }
 
 impl FeryApp {
-    pub fn new(bridge: TokioBridge, smoke_test: bool, cx: &mut Context<Self>) -> Self {
-        let settings = AppSettings::load_default();
+    pub fn new(bridge: TokioBridge, cfg: LaunchConfig, cx: &mut Context<Self>) -> Self {
+        let mut settings = AppSettings::load_default();
+        if let Some(t) = cfg.theme {
+            settings.theme = t;
+        }
         let profiles = ProfileStore::default_location()
             .and_then(|s| s.load_all())
             .unwrap_or_default();
@@ -66,10 +75,12 @@ impl FeryApp {
             edit_watchers: Vec::new(),
             status_banner: "Ready".to_string(),
             next_job_id: 1,
-            smoke_test,
+            smoke_test: cfg.smoke_test,
             smoke_done: false,
         };
-        if !smoke_test {
+        if cfg.demo {
+            seed_demo_workspace(&mut app, cfg.modal.as_deref(), cx);
+        } else if !cfg.smoke_test {
             let left_src = app.panes[0].source.clone();
             let right_src = app.panes[1].source.clone();
             app.connect_pane(0, left_src, cx);
@@ -172,186 +183,6 @@ impl FeryApp {
         self.panes[pane_idx].toggle_sort(key, self.settings.show_hidden, &self.filter_query);
         cx.notify();
     }
-
-    fn on_key_down(&mut self, ev: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
-        let key = ev.keystroke.key.as_str();
-        let ctrl = ev.keystroke.modifiers.control || ev.keystroke.modifiers.platform;
-
-        if let ActiveModal::NewFolder { pane, draft } = &mut self.modal {
-            match key {
-                "escape" => self.modal = ActiveModal::None,
-                "enter" => {
-                    let (p, d) = (*pane, draft.clone());
-                    self.confirm_new_folder(p, d, cx);
-                    return;
-                }
-                "backspace" => {
-                    draft.pop();
-                }
-                k if k.len() == 1 && !ctrl => draft.push_str(k),
-                _ => {}
-            }
-            cx.notify();
-            return;
-        }
-
-        if let ActiveModal::NewProfile(draft) = &mut self.modal {
-            match key {
-                "escape" => self.modal = ActiveModal::None,
-                "enter" => {
-                    self.save_new_profile(cx);
-                    return;
-                }
-                "backspace" => {
-                    draft.active_text_mut().pop();
-                }
-                k if k.len() == 1 && !ctrl => draft.active_text_mut().push_str(k),
-                _ => {}
-            }
-            cx.notify();
-            return;
-        }
-
-        if matches!(self.modal, ActiveModal::Palette) {
-            let count = palette_items().len();
-            match key {
-                "escape" => {
-                    self.close_modal(cx);
-                    return;
-                }
-                "up" => {
-                    self.palette_selected = self.palette_selected.saturating_sub(1);
-                    cx.notify();
-                    return;
-                }
-                "down" => {
-                    self.palette_selected = (self.palette_selected + 1).min(count - 1);
-                    cx.notify();
-                    return;
-                }
-                "enter" => {
-                    let (_, _, act) = palette_items()[self.palette_selected];
-                    self.run_palette_action(act, cx);
-                    return;
-                }
-                _ => return,
-            }
-        }
-
-        if key == "escape" {
-            if self.filter_active || !self.filter_query.is_empty() {
-                self.filter_active = false;
-                self.filter_query.clear();
-                self.recompute_active_filter(cx);
-            } else {
-                self.close_modal(cx);
-            }
-            return;
-        }
-        if ctrl && key == "k" {
-            self.palette_selected = 0;
-            self.modal = ActiveModal::Palette;
-            cx.notify();
-            return;
-        }
-        if ctrl && key == "n" {
-            self.open_new_profile_modal(cx);
-            return;
-        }
-        if ctrl && key == "f" {
-            self.filter_active = true;
-            cx.notify();
-            return;
-        }
-        if ctrl && key == "e" {
-            self.edit_selected_on_save(self.active_pane, cx);
-            return;
-        }
-        if ctrl && key == "," {
-            self.modal = ActiveModal::Settings;
-            cx.notify();
-            return;
-        }
-        if ctrl && key == "i" {
-            self.open_importer_modal(cx);
-            return;
-        }
-        if ctrl && key == "t" {
-            self.toggle_theme(cx);
-            return;
-        }
-        if ctrl && key == "j" {
-            self.show_queue = !self.show_queue;
-            cx.notify();
-            return;
-        }
-        if !matches!(self.modal, ActiveModal::None) {
-            return;
-        }
-
-        if self.filter_active {
-            match key {
-                "enter" => {
-                    self.filter_active = false;
-                    cx.notify();
-                }
-                "backspace" => {
-                    self.filter_query.pop();
-                    self.recompute_active_filter(cx);
-                }
-                k if k.len() == 1 && !ctrl => {
-                    self.filter_query.push_str(k);
-                    self.recompute_active_filter(cx);
-                }
-                _ => {}
-            }
-            return;
-        }
-
-        match key {
-            "/" => {
-                self.filter_active = true;
-                cx.notify();
-            }
-            "space" => self.preview_selected(self.active_pane, cx),
-            "tab" => {
-                self.active_pane = 1 - self.active_pane;
-                cx.notify();
-            }
-            "up" => {
-                let p = &mut self.panes[self.active_pane];
-                if let Some(ix) = p.selected {
-                    let next = ix.saturating_sub(1);
-                    p.selected = Some(next);
-                    p.scroll.scroll_to_item(next, ScrollStrategy::Nearest);
-                    cx.notify();
-                }
-            }
-            "down" => {
-                let p = &mut self.panes[self.active_pane];
-                let len = p.visible.len();
-                if len > 0 {
-                    let next = p.selected.map(|ix| (ix + 1).min(len - 1)).unwrap_or(0);
-                    p.selected = Some(next);
-                    p.scroll.scroll_to_item(next, ScrollStrategy::Nearest);
-                    cx.notify();
-                }
-            }
-            "enter" => {
-                let target = self.panes[self.active_pane]
-                    .selected_entry()
-                    .filter(|e| e.is_dir())
-                    .map(|e| e.path.clone());
-                if let Some(dir) = target {
-                    self.navigate_pane(self.active_pane, dir, cx);
-                }
-            }
-            "backspace" => self.go_up(self.active_pane, cx),
-            "f5" => self.copy_selected_between(self.active_pane, 1 - self.active_pane, cx),
-            "f6" => self.refresh_pane(self.active_pane, cx),
-            _ => {}
-        }
-    }
 }
 
 impl Render for FeryApp {
@@ -415,10 +246,23 @@ impl Render for FeryApp {
                             .items_center()
                             .gap_2()
                             .child(top_btn(
+                                "tb-sync",
+                                "Sync (Ctrl+D)",
+                                p,
+                                cx.listener(|this, _, _, cx| this.open_sync_diff_modal(cx)),
+                            ))
+                            .child(top_btn(
+                                "tb-ssh",
+                                "SSH",
+                                p,
+                                cx.listener(|this, _, _, cx| this.open_ssh_modal(cx)),
+                            ))
+                            .child(top_btn(
                                 "tb-palette",
                                 "Palette (Ctrl+K)",
                                 p,
                                 cx.listener(|this, _, _, cx| {
+                                    this.palette_selected = 0;
                                     this.modal = ActiveModal::Palette;
                                     cx.notify();
                                 }),
@@ -436,9 +280,7 @@ impl Render for FeryApp {
                                 "tb-theme",
                                 theme_label,
                                 p,
-                                cx.listener(|this, _, _, cx| {
-                                    this.toggle_theme(cx);
-                                }),
+                                cx.listener(|this, _, _, cx| this.toggle_theme(cx)),
                             ))
                             .child(top_btn(
                                 "tb-queue",

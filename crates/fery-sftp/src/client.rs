@@ -4,6 +4,7 @@ use crate::config::{HostKeyPolicy, SftpAuth, SftpConfig};
 use async_trait::async_trait;
 use bytes::Bytes;
 use fery_core::{Entry, EntryKind, FeryError, Result, StorageBackend};
+use russh::ChannelMsg;
 use russh::client::{self, Handle};
 use russh::keys::{self, HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
 use russh_sftp::client::SftpSession;
@@ -115,6 +116,63 @@ impl SftpBackend {
             _ssh: handle,
             sftp: Arc::new(sftp),
         })
+    }
+
+    /// Run a command over a new SSH session channel reusing the live connection.
+    pub async fn exec_command_raw(&self, cmd: &str) -> Result<(Option<u32>, String, String, bool)> {
+        const MAX_OUTPUT_BYTES: usize = 128 * 1024;
+        let mut channel =
+            self._ssh.channel_open_session().await.map_err(|e| {
+                FeryError::backend("sftp", format!("open exec channel failed: {e}"))
+            })?;
+        channel
+            .exec(true, cmd)
+            .await
+            .map_err(|e| FeryError::backend("sftp", format!("exec failed: {e}")))?;
+
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        let mut truncated = false;
+        let mut exit_code = None;
+
+        while let Some(msg) = channel.wait().await {
+            match msg {
+                ChannelMsg::Data { data } => {
+                    if stdout.len() < MAX_OUTPUT_BYTES {
+                        let remain = MAX_OUTPUT_BYTES - stdout.len();
+                        let take = data.len().min(remain);
+                        stdout.extend_from_slice(&data[..take]);
+                        if take < data.len() {
+                            truncated = true;
+                        }
+                    } else {
+                        truncated = true;
+                    }
+                }
+                ChannelMsg::ExtendedData { data, ext: 1 } => {
+                    if stderr.len() < MAX_OUTPUT_BYTES {
+                        let remain = MAX_OUTPUT_BYTES - stderr.len();
+                        let take = data.len().min(remain);
+                        stderr.extend_from_slice(&data[..take]);
+                        if take < data.len() {
+                            truncated = true;
+                        }
+                    } else {
+                        truncated = true;
+                    }
+                }
+                ChannelMsg::ExitStatus { exit_status } => exit_code = Some(exit_status),
+                ChannelMsg::Close => break,
+                _ => {}
+            }
+        }
+
+        Ok((
+            exit_code,
+            String::from_utf8_lossy(&stdout).into_owned(),
+            String::from_utf8_lossy(&stderr).into_owned(),
+            truncated,
+        ))
     }
 
     /// Best-effort metadata update; treats unsupported `SETSTAT` (e.g., S3 gateways) as non-fatal.
@@ -238,5 +296,29 @@ impl StorageBackend for SftpBackend {
             .await
             .map_err(|e| FeryError::backend("sftp", e.to_string()))?;
         Ok(())
+    }
+
+    async fn exec_command(&self, cmd: &str) -> Result<String> {
+        let (code, stdout, stderr, truncated) = self.exec_command_raw(cmd).await?;
+        let mut out = String::new();
+        if !stdout.is_empty() {
+            out.push_str(&stdout);
+        }
+        if !stderr.is_empty() {
+            if !out.is_empty() && !out.ends_with('\n') {
+                out.push('\n');
+            }
+            out.push_str("[stderr]\n");
+            out.push_str(&stderr);
+        }
+        if truncated {
+            out.push_str("\n... (output truncated at 128 KiB)");
+        }
+        if let Some(c) = code
+            && c != 0
+        {
+            out.push_str(&format!("\n[exit {c}]"));
+        }
+        Ok(out)
     }
 }

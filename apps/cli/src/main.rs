@@ -52,6 +52,19 @@ enum Commands {
         #[arg(long)]
         verify: bool,
     },
+    /// Diff two directories/buckets and optionally apply delta sync (dry-run by default)
+    Sync {
+        src: String,
+        dst: String,
+        #[arg(long)]
+        apply: bool,
+        #[arg(long)]
+        delete: bool,
+        #[arg(long)]
+        verify: bool,
+        #[arg(long, default_value_t = 8)]
+        parallel: usize,
+    },
     /// Run a self-contained parallel transfer benchmark with BLAKE3 verification
     Bench {
         #[arg(long, default_value_t = 200)]
@@ -84,6 +97,14 @@ async fn main() -> ExitCode {
             parallel,
             verify,
         } => fs::cp(&src, &dst, parallel, verify).await,
+        Commands::Sync {
+            src,
+            dst,
+            apply,
+            delete,
+            verify,
+            parallel,
+        } => fs::sync(&src, &dst, apply, delete, verify, parallel).await,
         Commands::Bench {
             files,
             size_kb,

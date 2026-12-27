@@ -231,10 +231,12 @@ pub fn render_pane(
         })
         .child(
             div()
+                .w_full()
                 .h(px(24.0))
                 .px_3()
                 .flex()
                 .items_center()
+                .gap_2()
                 .bg(p.surface_alt)
                 .border_b_1()
                 .border_color(p.border)
@@ -244,6 +246,7 @@ pub fn render_pane(
                     div()
                         .id(("sort-name", pane_idx))
                         .flex_1()
+                        .min_w_0()
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.sort_pane(pane_idx, SortKey::Name, cx);
@@ -253,7 +256,8 @@ pub fn render_pane(
                 .child(
                     div()
                         .id(("sort-size", pane_idx))
-                        .w(px(90.0))
+                        .flex_none()
+                        .w(px(88.0))
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.sort_pane(pane_idx, SortKey::Size, cx);
@@ -263,7 +267,8 @@ pub fn render_pane(
                 .child(
                     div()
                         .id(("sort-mod", pane_idx))
-                        .w(px(126.0))
+                        .flex_none()
+                        .w(px(124.0))
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.sort_pane(pane_idx, SortKey::Modified, cx);
@@ -306,10 +311,12 @@ pub fn render_pane(
 
                                 div()
                                     .id((list_id, vis_ix))
+                                    .w_full()
                                     .h(px(ROW_HEIGHT))
                                     .px_3()
                                     .flex()
                                     .items_center()
+                                    .gap_2()
                                     .bg(row_bg)
                                     .text_xs()
                                     .cursor_pointer()
@@ -342,12 +349,17 @@ pub fn render_pane(
                                     )
                                     .child(
                                         div()
-                                            .w(px(90.0))
+                                            .flex_none()
+                                            .w(px(88.0))
                                             .text_color(p.text_muted)
                                             .child(format_size(entry.size, is_dir)),
                                     )
                                     .child(
-                                        div().w(px(126.0)).text_color(p.text_dim).child(mod_text),
+                                        div()
+                                            .flex_none()
+                                            .w(px(124.0))
+                                            .text_color(p.text_dim)
+                                            .child(mod_text),
                                     )
                             })
                             .collect()
@@ -368,7 +380,8 @@ fn action_btn(
 ) -> impl IntoElement {
     div()
         .id(id)
-        .px_2()
+        .flex_none()
+        .px_1p5()
         .py_0p5()
         .rounded_sm()
         .bg(p.surface)

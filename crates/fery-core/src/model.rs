@@ -16,6 +16,8 @@ pub enum Protocol {
     R2,
     B2,
     Minio,
+    Gcs,
+    Azblob,
     Webdav,
     Ftps,
 }
@@ -29,6 +31,8 @@ impl Protocol {
             Self::R2 => "r2",
             Self::B2 => "b2",
             Self::Minio => "minio",
+            Self::Gcs => "gcs",
+            Self::Azblob => "azblob",
             Self::Webdav => "webdav",
             Self::Ftps => "ftps",
         }
@@ -39,7 +43,13 @@ impl Protocol {
             Self::Sftp => Some(22),
             Self::Ftps => Some(21),
             Self::Webdav => Some(443),
-            Self::Local | Self::S3 | Self::R2 | Self::B2 | Self::Minio => None,
+            Self::Local
+            | Self::S3
+            | Self::R2
+            | Self::B2
+            | Self::Minio
+            | Self::Gcs
+            | Self::Azblob => None,
         }
     }
 }

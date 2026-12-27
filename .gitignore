@@ -1,5 +1,6 @@
 # Rust build outputs (Cargo.lock is intentionally tracked!)
 /target/
+/release/
 **/*.rs.bk
 *.pdb
 

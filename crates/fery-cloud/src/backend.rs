@@ -4,7 +4,7 @@ use crate::cache::MetadataCache;
 use async_trait::async_trait;
 use bytes::Bytes;
 use fery_core::{Entry, EntryKind, FeryError, Result, StorageBackend};
-use opendal::services::{Fs, S3, Webdav};
+use opendal::services::{Azblob, Fs, Gcs, S3, Webdav};
 use opendal::{EntryMode, Metadata, Operator};
 use std::path::Path;
 
@@ -26,6 +26,26 @@ pub struct WebdavConfig {
     pub root: Option<String>,
     pub username: Option<String>,
     pub password: Option<String>,
+}
+
+/// Configuration for Google Cloud Storage buckets.
+#[derive(Debug, Clone)]
+pub struct GcsConfig {
+    pub bucket: String,
+    pub root: Option<String>,
+    pub endpoint: Option<String>,
+    pub credential: Option<String>,
+    pub credential_path: Option<String>,
+}
+
+/// Configuration for Azure Blob Storage containers.
+#[derive(Debug, Clone)]
+pub struct AzblobConfig {
+    pub container: String,
+    pub root: Option<String>,
+    pub endpoint: Option<String>,
+    pub account_name: Option<String>,
+    pub account_key: Option<String>,
 }
 
 /// Unified cloud/local storage backend wrapping an OpenDAL `Operator` + `MetadataCache`.
@@ -92,6 +112,42 @@ impl CloudBackend {
         }
         let op = Operator::new(builder).map_err(|e| FeryError::backend("webdav", e.to_string()))?;
         Ok(Self::from_operator("webdav", op))
+    }
+
+    pub fn gcs(cfg: GcsConfig) -> Result<Self> {
+        let mut builder = Gcs::default().bucket(&cfg.bucket);
+        if let Some(root) = &cfg.root {
+            builder = builder.root(root);
+        }
+        if let Some(endpoint) = &cfg.endpoint {
+            builder = builder.endpoint(endpoint);
+        }
+        if let Some(cred) = &cfg.credential {
+            builder = builder.credential(cred);
+        }
+        if let Some(cred_path) = &cfg.credential_path {
+            builder = builder.credential_path(cred_path);
+        }
+        let op = Operator::new(builder).map_err(|e| FeryError::backend("gcs", e.to_string()))?;
+        Ok(Self::from_operator("gcs", op))
+    }
+
+    pub fn azblob(cfg: AzblobConfig) -> Result<Self> {
+        let mut builder = Azblob::default().container(&cfg.container);
+        if let Some(root) = &cfg.root {
+            builder = builder.root(root);
+        }
+        if let Some(endpoint) = &cfg.endpoint {
+            builder = builder.endpoint(endpoint);
+        }
+        if let Some(name) = &cfg.account_name {
+            builder = builder.account_name(name);
+        }
+        if let Some(key) = &cfg.account_key {
+            builder = builder.account_key(key);
+        }
+        let op = Operator::new(builder).map_err(|e| FeryError::backend("azblob", e.to_string()))?;
+        Ok(Self::from_operator("azblob", op))
     }
 
     pub fn cache(&self) -> &MetadataCache {

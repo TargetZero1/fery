@@ -1,6 +1,8 @@
 use crate::connect::PaneSource;
 use crate::preview::PreviewData;
 use crate::profile_modal::ProfileDraft;
+use crate::ssh_view::SshCmdState;
+use crate::sync_view::SyncDiffState;
 use fery_core::{Entry, StorageBackend};
 use fery_import::ImportResult;
 use fery_transfer::TransferControl;
@@ -327,7 +329,7 @@ impl Render for DragEntry {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub enum ActiveModal {
     None,
     Importer(ImportResult),
@@ -335,6 +337,8 @@ pub enum ActiveModal {
     Palette,
     Preview(PreviewData),
     NewProfile(ProfileDraft),
+    SyncDiff(SyncDiffState),
+    SshCmd(SshCmdState),
     NewFolder {
         pane: usize,
         draft: String,
@@ -352,6 +356,8 @@ pub enum PaletteAction {
     RefreshActive,
     PreviewSelected,
     EditSelected,
+    SyncDiff,
+    SshCommand,
     NewProfile,
     ToggleTheme,
     OpenImporter,
@@ -366,6 +372,16 @@ pub fn palette_items() -> &'static [(&'static str, &'static str, PaletteAction)]
             "Copy selected to opposite pane",
             "F5",
             PaletteAction::CopySelection,
+        ),
+        (
+            "Sync diff active pane -> opposite pane",
+            "Ctrl+D",
+            PaletteAction::SyncDiff,
+        ),
+        (
+            "Run SSH command on active pane",
+            "Ctrl+Shift+T",
+            PaletteAction::SshCommand,
         ),
         (
             "Quick Look preview selected file",

@@ -28,4 +28,12 @@ pub trait StorageBackend: Send + Sync {
 
     /// Remove a file or empty directory.
     async fn delete(&self, path: &str) -> Result<()>;
+
+    /// Run a shell command on backends that expose an SSH session.
+    async fn exec_command(&self, _cmd: &str) -> Result<String> {
+        Err(crate::error::FeryError::Unsupported(format!(
+            "remote command execution is not supported on '{}'",
+            self.backend_name()
+        )))
+    }
 }

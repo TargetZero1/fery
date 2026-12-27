@@ -1,7 +1,9 @@
 use crate::app::FeryApp;
 use crate::preview_view::render_preview;
 use crate::profile_modal::render_new_profile;
+use crate::ssh_view::render_ssh_cmd;
 use crate::state::{ActiveModal, palette_items};
+use crate::sync_view::render_sync_diff;
 use crate::theme::Palette;
 use gpui::{Context, div, prelude::*, px};
 
@@ -13,6 +15,8 @@ pub fn render_modal(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
         ActiveModal::Palette => render_palette(app, p, cx).into_any_element(),
         ActiveModal::Preview(data) => render_preview(data, p, cx).into_any_element(),
         ActiveModal::NewProfile(draft) => render_new_profile(draft, p, cx).into_any_element(),
+        ActiveModal::SyncDiff(st) => render_sync_diff(st, p, cx).into_any_element(),
+        ActiveModal::SshCmd(st) => render_ssh_cmd(st, p, cx).into_any_element(),
         ActiveModal::NewFolder { pane, draft } => {
             render_new_folder(*pane, draft.clone(), p, cx).into_any_element()
         }

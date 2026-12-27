@@ -11,7 +11,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 authors = ["TargetZero1", "Fery Contributors"]
@@ -48,7 +48,7 @@ quick-xml = "0.37"
 moka = { version = "0.12", features = ["future"] }
 
 # Storage & SSH/SFTP engines
-opendal = { version = "0.60", default-features = false, features = ["services-fs", "services-s3", "services-webdav"] }
+opendal = { version = "0.60", default-features = false, features = ["services-fs", "services-s3", "services-webdav", "services-gcs", "services-azblob"] }
 russh = { version = "0.65", default-features = false, features = ["ring"] }
 russh-sftp = "4.0"
 

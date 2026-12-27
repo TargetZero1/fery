@@ -394,6 +394,8 @@ impl FeryApp {
             }
             PaletteAction::PreviewSelected => self.preview_selected(self.active_pane, cx),
             PaletteAction::EditSelected => self.edit_selected_on_save(self.active_pane, cx),
+            PaletteAction::SyncDiff => self.open_sync_diff_modal(cx),
+            PaletteAction::SshCommand => self.open_ssh_modal(cx),
             PaletteAction::NewProfile => self.open_new_profile_modal(cx),
             PaletteAction::RefreshActive => self.refresh_pane(self.active_pane, cx),
             PaletteAction::ToggleTheme => self.toggle_theme(cx),

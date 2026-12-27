@@ -1,4 +1,4 @@
-use fery_cloud::{CloudBackend, S3Config, WebdavConfig};
+use fery_cloud::{AzblobConfig, CloudBackend, GcsConfig, S3Config, WebdavConfig};
 use fery_core::{
     AuthRef, FeryError, KeychainStore, Protocol, RemoteProfile, Result, StorageBackend,
 };
@@ -31,6 +31,8 @@ impl PaneSource {
                 Protocol::R2 => "R2",
                 Protocol::B2 => "B2",
                 Protocol::Minio => "MINIO",
+                Protocol::Gcs => "GCS",
+                Protocol::Azblob => "AZBLOB",
                 Protocol::Webdav => "DAV",
                 Protocol::Ftps => "FTPS",
             },
@@ -157,8 +159,59 @@ async fn backend_from_profile(profile: &RemoteProfile) -> Result<Arc<dyn Storage
             cfg.host_key_policy = HostKeyPolicy::Strict;
             Ok(Arc::new(SftpBackend::connect(cfg).await?))
         }
+        Protocol::Gcs => {
+            let bucket = profile
+                .bucket
+                .clone()
+                .ok_or_else(|| FeryError::InvalidUri {
+                    uri: profile.name.clone(),
+                    reason: "GCS profile requires bucket".into(),
+                })?;
+            let credential = match &profile.auth {
+                AuthRef::KeychainRef { service, account } => {
+                    Some(KeychainStore::get_secret(service, account)?)
+                }
+                AuthRef::EnvVar { var } => std::env::var(var).ok(),
+                _ => None,
+            };
+            let credential_path = std::env::var("GOOGLE_APPLICATION_CREDENTIALS").ok();
+            Ok(Arc::new(CloudBackend::gcs(GcsConfig {
+                bucket,
+                root: profile.root.clone(),
+                endpoint: profile.endpoint.clone(),
+                credential,
+                credential_path,
+            })?))
+        }
+        Protocol::Azblob => {
+            let container = profile
+                .bucket
+                .clone()
+                .ok_or_else(|| FeryError::InvalidUri {
+                    uri: profile.name.clone(),
+                    reason: "Azure Blob profile requires bucket (container name)".into(),
+                })?;
+            let (mut account_name, mut account_key) = (
+                std::env::var("AZURE_STORAGE_ACCOUNT").ok(),
+                std::env::var("AZURE_STORAGE_KEY").ok(),
+            );
+            if let AuthRef::KeychainRef { service, account } = &profile.auth {
+                let raw = KeychainStore::get_secret(service, account)?;
+                if let Some((name, key)) = KeychainStore::parse_key_pair(&raw) {
+                    account_name = Some(name);
+                    account_key = Some(key);
+                }
+            }
+            Ok(Arc::new(CloudBackend::azblob(AzblobConfig {
+                container,
+                root: profile.root.clone(),
+                endpoint: profile.endpoint.clone().or_else(|| profile.host.clone()),
+                account_name,
+                account_key,
+            })?))
+        }
         Protocol::Ftps => Err(FeryError::Unsupported(
-            "FTPS backend is planned for Phase 4".into(),
+            "FTPS backend is not implemented yet".into(),
         )),
     }
 }

@@ -52,7 +52,9 @@ impl ProfileDraft {
             Protocol::Sftp => Protocol::S3,
             Protocol::S3 => Protocol::R2,
             Protocol::R2 => Protocol::Minio,
-            Protocol::Minio => Protocol::Webdav,
+            Protocol::Minio => Protocol::Gcs,
+            Protocol::Gcs => Protocol::Azblob,
+            Protocol::Azblob => Protocol::Webdav,
             Protocol::Webdav => Protocol::Local,
             _ => Protocol::Sftp,
         };
@@ -105,7 +107,12 @@ impl ProfileDraft {
             p.username = Some(self.username.trim().to_string());
         }
         match self.protocol {
-            Protocol::S3 | Protocol::R2 | Protocol::B2 | Protocol::Minio => {
+            Protocol::S3
+            | Protocol::R2
+            | Protocol::B2
+            | Protocol::Minio
+            | Protocol::Gcs
+            | Protocol::Azblob => {
                 if self.bucket_or_endpoint.trim().is_empty() {
                     return Err(FeryError::InvalidUri {
                         uri: name.to_string(),
