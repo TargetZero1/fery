@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+### Added
+- **Google Cloud Storage & Azure Blob (`fery-core`, `fery-cloud`, CLI, desktop):** Added `Protocol::Gcs` and `Protocol::Azblob`, `gcs://` and `azblob://` URI parsing, OpenDAL `services-gcs` + `services-azblob` backends, and keychain/env credential wiring.
+- **Visual folder-to-bucket delta sync diff (`fery-transfer`, CLI, desktop):** Added `SyncEngine::diff` and `SyncEngine::apply` (upload/update/skip/delete-extra with optional BLAKE3 content comparison), `fery sync <src> <dst> [--apply] [--delete] [--verify]`, and the desktop `Sync Diff` modal (`Ctrl+D`).
+- **SSH command runner (`fery-sftp`, desktop):** Added `SftpBackend::exec_command_raw` reusing the active `russh` session (128 KiB output cap), default `StorageBackend::exec_command`, and the desktop `SSH Runner` modal (`Ctrl+Shift+T`).
+- **Brand art, screenshots & benchmarks (`docs/`):** Added `docs/bench.ps1`, `docs/brand_assets.py` (`logo.png`, `wordmark.png`, `wordmark-light.png`, `social.png`, `speed.gif`), and `docs/capture_screenshots.py` with real DPI-aware GPUI desktop captures.
+- **Windows local release build & NSIS installer:** Fixed NSIS absolute path handling and NTFS `Fery.exe` vs `fery-cli.exe` separation, added CLI `.zip` archive generation, set window titlebar to `Fery`, and added real `v0.3.0` SHA256 hashes to Scoop, Winget, and Chocolatey manifests.
+
+### Fixed
+- Full-width `uniform_list` row alignment with fixed `Size` and `Modified` columns in desktop panes.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

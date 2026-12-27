@@ -29,16 +29,16 @@ Fery ships incrementally with verified milestones rather than dumping an unteste
 - [x] Remote Quick Look preview (text/JSON/Markdown/logs/hex header via bounded 256 KiB read)
 - [x] Native OS keychain backend (`keyring`) resolving `AuthRef::KeychainRef`
 
-## Phase 4 — Sync Diff, SSH Terminal & More Protocols (`v0.4.0`) *(Current)*
-- [ ] Visual folder-to-bucket delta sync diff (size/mtime/BLAKE3 preview before apply)
-- [ ] Embedded SSH terminal pane reusing active `russh` session
-- [ ] Expand OpenDAL targets (B2 native, GCS, Azure Blob, FTPS)
+## Phase 4 — Sync Diff, SSH Terminal & More Protocols (`v0.4.0`) *(Complete)*
+- [x] Visual folder-to-bucket delta sync diff (size/mtime/BLAKE3 preview before apply)
+- [x] SSH command runner modal reusing active `russh` session
+- [x] Expand OpenDAL targets (GCS, Azure Blob; FTPS pending)
 
-## Phase 5 — Optional Hardened MCP Server (`v0.5.0`)
+## Phase 5 — Optional Hardened MCP Server (`v0.5.0`) *(Current)*
 - [ ] Opt-in stdio JSON-RPC MCP server for AI coding agents
 - [ ] Read-only by default, strict bucket/prefix path jail, bounded outputs, secret redaction
 
 ## Phase 6 — `v1.0.0` Production Packaging & Benchmarks
 - [x] Packaging manifests & build scripts: Windows NSIS/Portable/Scoop/Winget/Chocolatey, macOS `.dmg` (arm64 + x64) + Homebrew Cask, Linux `.deb`/AppImage + AUR + Flatpak
-- [ ] Code-signed installers & live release hashes published to package managers
-- [ ] Reproducible head-to-head benchmark scripts comparing Fery vs. FileZilla and Cyberduck
+- [x] Live Windows `v0.3.0` release hashes published to Scoop/Winget/Chocolatey manifests
+- [x] Reproducible benchmark script (`docs/bench.ps1`) and real release timings
