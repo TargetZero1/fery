@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FileZilla3 version="3.67.0" platform="windows">
+  <Servers>
+    <Folder expanded="1">Production
+      <Server>
+        <Host>web01.example.com</Host>
+        <Port>2222</Port>
+        <Protocol>1</Protocol>
+        <User>deploy</User>
+        <Pass encoding="base64">ZHVtbXktcGFzcy1pZ25vcmVk</Pass>
+        <Name>Web01 SFTP</Name>
+        <RemoteDir>1 0 3 var 3 www</RemoteDir>
+      </Server>
+      <Server>
+        <Host>legacy-ftp.example.com</Host>
+        <Port>21</Port>
+        <Protocol>0</Protocol>
+        <User>ftpuser</User>
+        <Name>Legacy FTP</Name>
+      </Server>
+      <Server>
+        <Host>s3.amazonaws.com</Host>
+        <Port>443</Port>
+        <Protocol>8</Protocol>
+        <User>AKIAIOSFODNN7EXAMPLE</User>
+        <Name>Assets S3</Name>
+      </Server>
+    </Folder>
+  </Servers>
+</FileZilla3>

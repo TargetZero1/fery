@@ -1,0 +1,15 @@
+[package]
+name = "fery-import"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "One-click importers for ~/.ssh/config, AWS/R2 config, and FileZilla Site Manager XML."
+
+[lints]
+workspace = true
+
+[dependencies]
+fery-core.workspace = true
+quick-xml.workspace = true

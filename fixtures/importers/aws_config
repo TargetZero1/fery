@@ -1,0 +1,11 @@
+# Realistic AWS/R2/MinIO config fixture (dummy values only)
+[default]
+region = us-east-1
+
+[profile r2-assets]
+region = auto
+endpoint_url = https://00000000000000000000000000000000.r2.cloudflarestorage.com
+
+[profile minio-local]
+region = us-east-1
+endpoint_url = http://127.0.0.1:9000

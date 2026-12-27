@@ -1,0 +1,18 @@
+# Realistic SSH config fixture (dummy values only)
+Host *
+    ServerAliveInterval 60
+    IdentityFile ~/.ssh/id_ed25519
+
+Host prod-web
+    HostName prod-web.example.com
+    User deploy
+    Port 2222
+    IdentityFile ~/.ssh/id_prod_ed25519
+    ProxyJump bastion.example.com
+
+Host staging api-staging
+    HostName staging.example.com
+    User ubuntu
+
+Host *.internal.example.com
+    User ops
