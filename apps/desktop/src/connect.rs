@@ -11,19 +11,31 @@ use std::sync::Arc;
 pub enum PaneSource {
     Local(PathBuf),
     Profile(Box<RemoteProfile>),
+    LabeledLocal {
+        label: String,
+        badge: &'static str,
+        root: PathBuf,
+    },
 }
 
 impl PaneSource {
     pub fn display_label(&self) -> String {
         match self {
-            Self::Local(root) => format!("Local ({})", root.display()),
-            Self::Profile(p) => format!("{} [{}]", p.name, p.protocol.as_str().to_uppercase()),
+            Self::Local(root) => root
+                .file_name()
+                .and_then(|n| n.to_str())
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .unwrap_or_else(|| root.display().to_string()),
+            Self::Profile(p) => p.name.clone(),
+            Self::LabeledLocal { label, .. } => label.clone(),
         }
     }
 
     pub fn protocol_badge(&self) -> &'static str {
         match self {
             Self::Local(_) => "LOCAL",
+            Self::LabeledLocal { badge, .. } => badge,
             Self::Profile(p) => match p.protocol {
                 Protocol::Local => "LOCAL",
                 Protocol::Sftp => "SFTP",
@@ -49,7 +61,9 @@ pub fn default_local_root() -> PathBuf {
 
 pub async fn open_pane_backend(source: &PaneSource) -> Result<Arc<dyn StorageBackend>> {
     match source {
-        PaneSource::Local(root) => Ok(Arc::new(CloudBackend::local(root)?)),
+        PaneSource::Local(root) | PaneSource::LabeledLocal { root, .. } => {
+            Ok(Arc::new(CloudBackend::local(root)?))
+        }
         PaneSource::Profile(profile) => backend_from_profile(profile).await,
     }
 }

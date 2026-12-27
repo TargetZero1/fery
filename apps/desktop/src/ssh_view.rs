@@ -1,5 +1,7 @@
 use crate::app::FeryApp;
-use crate::theme::Palette;
+use crate::modals_view::modal_header;
+use crate::theme::{Palette, mono_font};
+use crate::ui::primary_btn;
 use gpui::{Context, div, prelude::*, px};
 
 #[derive(Debug, Clone)]
@@ -25,32 +27,12 @@ pub fn render_ssh_cmd(
     div()
         .flex()
         .flex_col()
-        .child(
-            div()
-                .h(px(36.0))
-                .px_4()
-                .flex()
-                .items_center()
-                .justify_between()
-                .bg(p.header_bg)
-                .border_b_1()
-                .border_color(p.border)
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(p.text)
-                        .child(format!("SSH Runner — {}", state.host_label)),
-                )
-                .child(
-                    div()
-                        .id("ssh-close")
-                        .text_xs()
-                        .text_color(p.text_muted)
-                        .cursor_pointer()
-                        .on_click(cx.listener(|this, _, _, cx| this.close_modal(cx)))
-                        .child("Esc"),
-                ),
-        )
+        .child(modal_header(
+            "icons/terminal.svg",
+            format!("SSH Runner  ·  {}", state.host_label),
+            p,
+            cx,
+        ))
         .child(
             div()
                 .p_4()
@@ -60,29 +42,34 @@ pub fn render_ssh_cmd(
                 .child(
                     div()
                         .id("ssh-log")
-                        .h(px(280.0))
+                        .h(px(290.0))
                         .p_3()
                         .overflow_y_scroll()
-                        .rounded_sm()
-                        .bg(p.surface_alt)
+                        .rounded_lg()
+                        .bg(p.canvas)
                         .border_1()
                         .border_color(p.border)
+                        .font_family(mono_font())
+                        .text_size(px(11.5))
                         .flex()
                         .flex_col()
                         .gap_1()
                         .when(state.log.is_empty(), |this| {
                             this.child(
-                                div().text_xs().text_color(p.text_dim).child(
-                                    "Reuses the active russh connection for one-shot commands.",
+                                div().text_color(p.text_muted).child(
+                                    "Reuses the active russh session for one-shot commands.",
                                 ),
                             )
                         })
-                        .children(
-                            state
-                                .log
-                                .iter()
-                                .map(|line| div().text_xs().text_color(p.text).child(line.clone())),
-                        ),
+                        .children(state.log.iter().map(|line| {
+                            div()
+                                .text_color(if line.starts_with('$') {
+                                    p.accent_text
+                                } else {
+                                    p.text
+                                })
+                                .child(line.clone())
+                        })),
                 )
                 .child(
                     div()
@@ -92,35 +79,30 @@ pub fn render_ssh_cmd(
                         .child(
                             div()
                                 .flex_1()
+                                .h(px(32.0))
                                 .px_3()
-                                .py_1p5()
-                                .rounded_sm()
-                                .bg(p.surface_alt)
+                                .rounded_lg()
+                                .bg(p.surface)
                                 .border_1()
-                                .border_color(p.border_active)
-                                .text_xs()
+                                .border_color(p.accent)
+                                .flex()
+                                .items_center()
+                                .font_family(mono_font())
+                                .text_size(px(12.0))
                                 .text_color(if state.draft.is_empty() {
-                                    p.text_dim
+                                    p.text_muted
                                 } else {
                                     p.text
                                 })
                                 .child(format!("$ {prompt_text}")),
                         )
-                        .child(
-                            div()
-                                .id("ssh-run")
-                                .px_3()
-                                .py_1p5()
-                                .rounded_sm()
-                                .bg(p.accent_bg)
-                                .text_xs()
-                                .text_color(gpui::white())
-                                .cursor_pointer()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.run_ssh_command(cx);
-                                }))
-                                .child(if state.running { "Running..." } else { "Run" }),
-                        ),
+                        .child(primary_btn(
+                            "ssh-run",
+                            Some("icons/play.svg"),
+                            if state.running { "Running" } else { "Run" },
+                            p,
+                            cx.listener(|this, _, _, cx| this.run_ssh_command(cx)),
+                        )),
                 ),
         )
 }

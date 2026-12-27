@@ -1,7 +1,9 @@
 use crate::app::FeryApp;
+use crate::icons::icon;
 use crate::state::{JobStatus, format_size};
-use crate::theme::Palette;
-use gpui::{Context, div, prelude::*, px};
+use crate::theme::{Palette, mono_font};
+use crate::ui::{ghost_btn, icon_btn};
+use gpui::{Context, FontWeight, div, prelude::*, px};
 
 pub fn render_queue(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> impl IntoElement {
     let peak = app.throughput.peak();
@@ -9,71 +11,85 @@ pub fn render_queue(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
     let samples: Vec<f64> = app.throughput.samples().iter().copied().collect();
 
     div()
-        .h(px(176.0))
+        .h(px(164.0))
         .w_full()
+        .flex_none()
         .flex()
         .flex_col()
-        .bg(p.surface)
-        .border_1()
+        .bg(p.sidebar_bg)
+        .border_t_1()
         .border_color(p.border)
-        .rounded_md()
-        .overflow_hidden()
         .child(
             div()
-                .h(px(30.0))
+                .h(px(36.0))
                 .px_3()
+                .flex_none()
                 .flex()
                 .items_center()
                 .justify_between()
-                .bg(p.header_bg)
                 .border_b_1()
                 .border_color(p.border)
                 .child(
                     div()
                         .flex()
                         .items_center()
-                        .gap_3()
-                        .text_xs()
-                        .text_color(p.text)
-                        .child(format!("Transfer Queue ({})", app.queue.len()))
+                        .gap_2p5()
+                        .child(icon("icons/layers.svg", 14.0, p.text_secondary))
                         .child(
                             div()
-                                .text_color(p.accent)
-                                .child(format!("{latest:.2} MiB/s")),
+                                .text_xs()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(p.text)
+                                .child("Transfers"),
+                        )
+                        .child(
+                            div()
+                                .px_1p5()
+                                .py(px(1.0))
+                                .rounded_full()
+                                .bg(p.surface_hover)
+                                .font_family(mono_font())
+                                .text_size(px(10.0))
+                                .text_color(p.text_muted)
+                                .child(app.queue.len().to_string()),
+                        )
+                        .child(
+                            div()
+                                .px_2()
+                                .py(px(2.0))
+                                .rounded_full()
+                                .bg(p.accent_soft)
+                                .font_family(mono_font())
+                                .text_size(px(10.5))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(p.accent_text)
+                                .child(format!("{latest:.1} MiB/s")),
                         ),
                 )
                 .child(
                     div()
                         .flex()
                         .items_center()
-                        .gap_2()
-                        .child(div().flex().items_end().gap(px(2.0)).h(px(18.0)).children(
+                        .gap_3()
+                        .child(div().flex().items_end().gap(px(2.0)).h(px(20.0)).children(
                             samples.into_iter().map(|val| {
-                                let ratio = (val / peak).clamp(0.08, 1.0) as f32;
-                                div().w(px(3.0)).h(px(18.0 * ratio)).bg(if val > 0.01 {
-                                    p.accent
-                                } else {
-                                    p.border
-                                })
+                                let ratio = (val / peak).clamp(0.10, 1.0) as f32;
+                                div().w(px(3.0)).h(px(20.0 * ratio)).rounded_t_sm().bg(
+                                    if val > 0.01 {
+                                        p.accent
+                                    } else {
+                                        p.border_strong
+                                    },
+                                )
                             }),
                         ))
-                        .child(
-                            div()
-                                .id("queue-clear-done")
-                                .px_2()
-                                .py_0p5()
-                                .rounded_sm()
-                                .bg(p.surface)
-                                .border_1()
-                                .border_color(p.border)
-                                .text_xs()
-                                .text_color(p.text_muted)
-                                .cursor_pointer()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.clear_finished_jobs(cx);
-                                }))
-                                .child("Clear Done"),
-                        ),
+                        .child(ghost_btn(
+                            "queue-clear-done",
+                            "icons/trash.svg",
+                            "Clear Done",
+                            p,
+                            cx.listener(|this, _, _, cx| this.clear_finished_jobs(cx)),
+                        )),
                 ),
         )
         .child(
@@ -81,30 +97,58 @@ pub fn render_queue(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
                 .flex_1()
                 .min_h_0()
                 .overflow_hidden()
-                .p_2()
+                .p_2p5()
                 .flex()
                 .flex_col()
-                .gap_1p5()
+                .gap_2()
                 .when(app.queue.is_empty(), |this| {
                     this.child(
-                        div().px_2().py_3().text_xs().text_color(p.text_dim).child(
-                            "Queue is empty. Drag a file between panes or press F5 to copy.",
-                        ),
+                        div()
+                            .flex_1()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap_2()
+                            .text_xs()
+                            .text_color(p.text_muted)
+                            .child(icon("icons/arrow-right.svg", 14.0, p.text_muted))
+                            .child("Drag a file between panes or press F5 to start a transfer."),
                     )
                 })
-                .children(app.queue.iter().rev().take(6).map(|job| {
+                .children(app.queue.iter().rev().take(5).map(|job| {
                     let id = job.id;
                     let ratio = job.progress_ratio();
-                    let (status_label, status_color) = match &job.status {
-                        JobStatus::Running => ("Running".to_string(), p.accent),
-                        JobStatus::Paused => ("Paused".to_string(), p.warn),
-                        JobStatus::Done => ("Done".to_string(), p.success),
-                        JobStatus::Cancelled => ("Cancelled".to_string(), p.text_muted),
-                        JobStatus::Failed(e) => (format!("Failed: {e}"), p.danger),
+                    let (status_label, status_color, status_bg, status_icon) = match &job.status {
+                        JobStatus::Running => (
+                            "Running".to_string(),
+                            p.accent_text,
+                            p.accent_soft,
+                            "icons/arrow-right.svg",
+                        ),
+                        JobStatus::Paused => {
+                            ("Paused".to_string(), p.warn, p.warn_soft, "icons/pause.svg")
+                        }
+                        JobStatus::Done => (
+                            "Done".to_string(),
+                            p.success,
+                            p.success_soft,
+                            "icons/check.svg",
+                        ),
+                        JobStatus::Cancelled => (
+                            "Cancelled".to_string(),
+                            p.text_muted,
+                            p.surface_hover,
+                            "icons/x.svg",
+                        ),
+                        JobStatus::Failed(e) => (
+                            format!("Failed: {e}"),
+                            p.danger,
+                            p.danger_soft,
+                            "icons/x.svg",
+                        ),
                     };
-                    let verify_tag = if job.verify { " [BLAKE3]" } else { "" };
                     let bytes_txt = format!(
-                        "{} / {} ({}/{})",
+                        "{} / {}  ·  {}/{} files",
                         format_size(job.bytes_done, false),
                         format_size(job.bytes_total, false),
                         job.files_done,
@@ -112,68 +156,102 @@ pub fn render_queue(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
                     );
 
                     div()
-                        .px_2()
-                        .py_1()
-                        .rounded_sm()
-                        .bg(p.surface_alt)
+                        .px_3()
+                        .py_2()
+                        .rounded_lg()
+                        .bg(p.surface)
                         .border_1()
                         .border_color(p.border)
                         .flex()
                         .flex_col()
-                        .gap_1()
+                        .gap_1p5()
                         .child(
                             div()
                                 .flex()
                                 .items_center()
-                                .gap_2()
-                                .text_xs()
+                                .gap_2p5()
+                                .child(icon(status_icon, 14.0, status_color))
                                 .child(
                                     div()
                                         .flex_1()
                                         .min_w_0()
                                         .overflow_hidden()
                                         .whitespace_nowrap()
+                                        .text_xs()
+                                        .font_weight(FontWeight::MEDIUM)
                                         .text_color(p.text)
-                                        .child(format!("{}{verify_tag}", job.label)),
+                                        .child(job.label.clone()),
                                 )
-                                .child(div().text_color(p.text_muted).child(bytes_txt))
+                                .when(job.verify, |this| {
+                                    this.child(
+                                        div()
+                                            .flex_none()
+                                            .px_1p5()
+                                            .py(px(2.0))
+                                            .rounded_sm()
+                                            .bg(p.success_soft)
+                                            .flex()
+                                            .items_center()
+                                            .gap_1()
+                                            .font_family(mono_font())
+                                            .text_size(px(10.0))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(p.success)
+                                            .child(icon("icons/shield.svg", 10.0, p.success))
+                                            .child("BLAKE3"),
+                                    )
+                                })
                                 .child(
                                     div()
+                                        .flex_none()
+                                        .font_family(mono_font())
+                                        .text_size(px(11.0))
+                                        .text_color(p.text_muted)
+                                        .child(bytes_txt),
+                                )
+                                .child(
+                                    div()
+                                        .flex_none()
                                         .max_w(px(180.0))
+                                        .px_2()
+                                        .py(px(2.0))
+                                        .rounded_full()
+                                        .bg(status_bg)
                                         .overflow_hidden()
                                         .whitespace_nowrap()
+                                        .text_size(px(10.5))
+                                        .font_weight(FontWeight::MEDIUM)
                                         .text_color(status_color)
                                         .child(status_label),
                                 )
                                 .when(job.status == JobStatus::Running, |this| {
-                                    this.child(small_btn(
+                                    this.child(icon_btn(
                                         ("pause", id),
-                                        "Pause",
+                                        "icons/pause.svg",
+                                        p.text_secondary,
                                         p,
-                                        cx.listener(move |this, _, _, cx| {
-                                            this.pause_job(id, cx);
-                                        }),
+                                        cx.listener(move |this, _, _, cx| this.pause_job(id, cx)),
                                     ))
                                 })
                                 .when(job.status == JobStatus::Paused, |this| {
-                                    this.child(small_btn(
+                                    this.child(icon_btn(
                                         ("resume", id),
-                                        "Resume",
+                                        "icons/play.svg",
+                                        p.text_secondary,
                                         p,
-                                        cx.listener(move |this, _, _, cx| {
-                                            this.resume_job(id, cx);
-                                        }),
+                                        cx.listener(move |this, _, _, cx| this.resume_job(id, cx)),
                                     ))
                                 })
                                 .when(
                                     matches!(job.status, JobStatus::Running | JobStatus::Paused),
                                     |this| {
-                                        this.child(small_btn(
+                                        this.child(icon_btn(
                                             ("cancel", id),
-                                            "Cancel",
+                                            "icons/x.svg",
+                                            p.danger,
                                             p,
                                             cx.listener(move |this, _, _, cx| {
-                                                this.cancel_job(id, cx);
+                                                this.cancel_job(id, cx)
                                             }),
                                         ))
                                     },
@@ -184,12 +262,13 @@ pub fn render_queue(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
                                         JobStatus::Cancelled | JobStatus::Failed(_)
                                     ),
                                     |this| {
-                                        this.child(small_btn(
+                                        this.child(icon_btn(
                                             ("retry", id),
-                                            "Retry",
+                                            "icons/rotate-cw.svg",
+                                            p.accent_text,
                                             p,
                                             cx.listener(move |this, _, _, cx| {
-                                                this.retry_job(id, cx);
+                                                this.retry_job(id, cx)
                                             }),
                                         ))
                                     },
@@ -197,34 +276,19 @@ pub fn render_queue(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
                         )
                         .child(
                             div()
-                                .h(px(4.0))
+                                .h(px(3.0))
                                 .w_full()
-                                .bg(p.surface)
-                                .rounded_sm()
+                                .bg(p.surface_hover)
+                                .rounded_full()
                                 .overflow_hidden()
-                                .child(div().h_full().w(gpui::relative(ratio)).bg(status_color)),
+                                .child(
+                                    div()
+                                        .h_full()
+                                        .w(gpui::relative(ratio))
+                                        .rounded_full()
+                                        .bg(status_color),
+                                ),
                         )
                 })),
         )
-}
-
-fn small_btn(
-    id: impl Into<gpui::ElementId>,
-    label: &'static str,
-    p: Palette,
-    on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
-) -> impl IntoElement {
-    div()
-        .id(id)
-        .px_1p5()
-        .py_0p5()
-        .rounded_sm()
-        .bg(p.surface)
-        .border_1()
-        .border_color(p.border)
-        .text_xs()
-        .text_color(p.text)
-        .cursor_pointer()
-        .on_click(on_click)
-        .child(label)
 }

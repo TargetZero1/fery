@@ -68,7 +68,11 @@ pub fn seed_demo_workspace(
         let rb_arc: Arc<dyn StorageBackend> = Arc::new(rb);
         app.panes[0].source = PaneSource::Local(local_dir.clone());
         app.panes[0].backend = Some(Arc::clone(&lb_arc));
-        app.panes[1].source = PaneSource::Local(remote_dir.clone());
+        app.panes[1].source = PaneSource::LabeledLocal {
+            label: "prod-assets".into(),
+            badge: "R2",
+            root: remote_dir.clone(),
+        };
         app.panes[1].backend = Some(Arc::clone(&rb_arc));
 
         let now = Instant::now();

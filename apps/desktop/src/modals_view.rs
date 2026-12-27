@@ -1,11 +1,14 @@
 use crate::app::FeryApp;
+use crate::icons::icon;
+use crate::importer_view::render_importer;
 use crate::preview_view::render_preview;
 use crate::profile_modal::render_new_profile;
 use crate::ssh_view::render_ssh_cmd;
-use crate::state::{ActiveModal, palette_items};
+use crate::state::{ActiveModal, PaletteAction, palette_items};
 use crate::sync_view::render_sync_diff;
-use crate::theme::Palette;
-use gpui::{Context, div, prelude::*, px};
+use crate::theme::{Palette, mono_font};
+use crate::ui::{kbd_pill, primary_btn, secondary_btn, toggle_switch};
+use gpui::{Context, FontWeight, div, prelude::*, px};
 
 pub fn render_modal(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> impl IntoElement {
     let body = match &app.modal {
@@ -41,12 +44,12 @@ pub fn render_modal(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
         .child(
             div()
                 .id("modal-card")
-                .w(px(540.0))
-                .max_h(px(520.0))
-                .bg(p.surface)
+                .w(px(580.0))
+                .max_h(px(560.0))
+                .bg(p.surface_elevated)
                 .border_1()
-                .border_color(p.border_active)
-                .rounded_md()
+                .border_color(p.border_strong)
+                .rounded(px(12.0))
                 .shadow_lg()
                 .overflow_hidden()
                 .on_click(|_, _, _| {})
@@ -55,178 +58,104 @@ pub fn render_modal(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
         .into_any_element()
 }
 
-fn render_importer(
-    res: &fery_import::ImportResult,
-    p: Palette,
-    cx: &mut Context<FeryApp>,
-) -> impl IntoElement {
-    let profiles = res.profiles.clone();
-    let warnings = res.warnings.clone();
-    let count = profiles.len();
-
-    div()
-        .flex()
-        .flex_col()
-        .child(modal_header("Import Profiles (SSH / AWS / FileZilla)", p, cx))
-        .child(
-            div()
-                .p_4()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(p.text_muted)
-                        .child(format!(
-                            "Discovered {count} profile(s). Passwords are stripped — only AuthRef handles are saved."
-                        )),
-                )
-                .when(!profiles.is_empty(), |this| {
-                    this.child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .children(profiles.iter().take(8).map(|prof| {
-                                div()
-                                    .px_2()
-                                    .py_1()
-                                    .rounded_sm()
-                                    .bg(p.surface_alt)
-                                    .border_1()
-                                    .border_color(p.border)
-                                    .flex()
-                                    .justify_between()
-                                    .text_xs()
-                                    .child(div().text_color(p.text).child(prof.name.clone()))
-                                    .child(
-                                        div()
-                                            .text_color(p.accent)
-                                            .child(prof.protocol.as_str().to_uppercase()),
-                                    )
-                            })),
-                    )
-                })
-                .when(!warnings.is_empty(), |this| {
-                    this.child(
-                        div()
-                            .p_2()
-                            .rounded_sm()
-                            .bg(p.surface_alt)
-                            .border_1()
-                            .border_color(p.warn)
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .children(warnings.iter().take(5).map(|w| {
-                                div().text_xs().text_color(p.warn).child(w.clone())
-                            })),
-                    )
-                })
-                .child(
-                    div()
-                        .flex()
-                        .justify_end()
-                        .gap_2()
-                        .child(modal_btn("imp-rescan", "Rescan", false, p, cx.listener(|this, _, _, cx| {
-                            this.open_importer_modal(cx);
-                        })))
-                        .when(count > 0, |this| {
-                            this.child(modal_btn(
-                                "imp-save",
-                                "Save to profiles.toml",
-                                true,
-                                p,
-                                cx.listener(|this, _, _, cx| {
-                                    this.apply_discovered_imports(cx);
-                                }),
-                            ))
-                        }),
-                ),
-        )
-}
-
 fn render_settings(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> impl IntoElement {
     let s = &app.settings;
     div()
         .flex()
         .flex_col()
-        .child(modal_header("Settings", p, cx))
+        .child(modal_header("icons/settings.svg", "Settings", p, cx))
         .child(
             div()
                 .p_4()
                 .flex()
                 .flex_col()
-                .gap_3()
+                .gap_2p5()
                 .child(setting_row(
-                    "Theme",
-                    s.theme.label(),
+                    "Dark mode",
+                    "Use carbon-zinc studio palette",
                     "set-theme",
+                    matches!(s.theme, crate::theme::ThemeMode::Dark),
                     p,
                     cx.listener(|this, _, _, cx| this.toggle_theme(cx)),
                 ))
                 .child(setting_row(
                     "Verify transfers with BLAKE3",
-                    if s.verify_blake3 { "On" } else { "Off" },
+                    "Re-hash destination bytes after every upload",
                     "set-verify",
+                    s.verify_blake3,
                     p,
                     cx.listener(|this, _, _, cx| this.toggle_verify(cx)),
                 ))
                 .child(setting_row(
                     "Confirm before deleting",
-                    if s.confirm_delete { "On" } else { "Off" },
+                    "Show confirmation dialog before removing files",
                     "set-confirm-del",
+                    s.confirm_delete,
                     p,
                     cx.listener(|this, _, _, cx| this.toggle_confirm_delete(cx)),
                 ))
                 .child(setting_row(
-                    "Show hidden files (dotfiles)",
-                    if s.show_hidden { "On" } else { "Off" },
+                    "Show hidden files",
+                    "Display dotfiles starting with a period",
                     "set-hidden",
+                    s.show_hidden,
                     p,
                     cx.listener(|this, _, _, cx| this.toggle_show_hidden(cx)),
                 ))
                 .child(
                     div()
+                        .px_3()
+                        .py_2p5()
+                        .rounded_lg()
+                        .bg(p.surface)
+                        .border_1()
+                        .border_color(p.border)
                         .flex()
                         .items_center()
                         .justify_between()
-                        .px_2()
-                        .py_1p5()
-                        .rounded_sm()
-                        .bg(p.surface_alt)
-                        .border_1()
-                        .border_color(p.border)
                         .child(
                             div()
-                                .text_xs()
-                                .text_color(p.text)
-                                .child("Parallel transfer slots (1–64)"),
+                                .flex()
+                                .flex_col()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(p.text)
+                                        .child("Parallel transfer slots"),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(11.0))
+                                        .text_color(p.text_muted)
+                                        .child("Semaphore-bounded concurrency (1–64)"),
+                                ),
                         )
                         .child(
                             div()
                                 .flex()
                                 .items_center()
-                                .gap_2()
-                                .child(modal_btn(
+                                .gap_1p5()
+                                .child(secondary_btn(
                                     "conc-dec",
-                                    "-",
-                                    false,
+                                    "−",
                                     p,
                                     cx.listener(|this, _, _, cx| this.adjust_concurrency(-2, cx)),
                                 ))
                                 .child(
                                     div()
-                                        .w(px(32.0))
+                                        .w(px(36.0))
+                                        .flex()
+                                        .justify_center()
+                                        .font_family(mono_font())
                                         .text_xs()
+                                        .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(p.text)
                                         .child(s.concurrency.to_string()),
                                 )
-                                .child(modal_btn(
+                                .child(secondary_btn(
                                     "conc-inc",
                                     "+",
-                                    false,
                                     p,
                                     cx.listener(|this, _, _, cx| this.adjust_concurrency(2, cx)),
                                 )),
@@ -240,39 +169,78 @@ fn render_palette(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> impl 
     div()
         .flex()
         .flex_col()
-        .child(modal_header("Command Palette (Up/Down + Enter)", p, cx))
+        .child(modal_header("icons/command.svg", "Command Palette", p, cx))
         .child(
-            div()
-                .p_3()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .children(
-                    palette_items()
-                        .iter()
-                        .enumerate()
-                        .map(|(ix, (label, key, action))| {
-                            let act = *action;
-                            let is_sel = ix == selected;
-                            div()
-                                .id(("pal-item", ix))
-                                .px_3()
-                                .py_2()
-                                .rounded_sm()
-                                .bg(if is_sel { p.row_sel } else { p.surface_alt })
-                                .border_1()
-                                .border_color(if is_sel { p.border_active } else { p.border })
-                                .flex()
-                                .justify_between()
-                                .cursor_pointer()
-                                .hover(move |s| s.border_color(p.accent))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.run_palette_action(act, cx);
-                                }))
-                                .child(div().text_xs().text_color(p.text).child(*label))
-                                .child(div().text_xs().text_color(p.text_muted).child(*key))
-                        }),
-                ),
+            div().p_2().flex().flex_col().gap_0p5().children(
+                palette_items()
+                    .iter()
+                    .enumerate()
+                    .map(|(ix, (label, key, action))| {
+                        let act = *action;
+                        let is_sel = ix == selected;
+                        let ic = match act {
+                            PaletteAction::CopySelection => "icons/arrow-right.svg",
+                            PaletteAction::RefreshActive => "icons/refresh.svg",
+                            PaletteAction::PreviewSelected => "icons/eye.svg",
+                            PaletteAction::EditSelected => "icons/edit.svg",
+                            PaletteAction::SyncDiff => "icons/sync.svg",
+                            PaletteAction::SshCommand => "icons/terminal.svg",
+                            PaletteAction::NewProfile => "icons/plus.svg",
+                            PaletteAction::ToggleTheme => "icons/sun.svg",
+                            PaletteAction::OpenImporter => "icons/download.svg",
+                            PaletteAction::OpenSettings => "icons/settings.svg",
+                            PaletteAction::NewFolder => "icons/folder-plus.svg",
+                            PaletteAction::ToggleQueue => "icons/layers.svg",
+                        };
+                        div()
+                            .id(("pal-item", ix))
+                            .h(px(36.0))
+                            .px_3()
+                            .rounded_lg()
+                            .bg(if is_sel {
+                                p.accent_soft
+                            } else {
+                                gpui::transparent_black()
+                            })
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .cursor_pointer()
+                            .hover(move |s| {
+                                s.bg(if is_sel {
+                                    p.accent_soft
+                                } else {
+                                    p.surface_hover
+                                })
+                            })
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| this.run_palette_action(act, cx)),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_2p5()
+                                    .child(icon(
+                                        ic,
+                                        14.0,
+                                        if is_sel { p.accent_text } else { p.text_muted },
+                                    ))
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .font_weight(if is_sel {
+                                                FontWeight::MEDIUM
+                                            } else {
+                                                FontWeight::NORMAL
+                                            })
+                                            .text_color(p.text)
+                                            .child(*label),
+                                    ),
+                            )
+                            .child(kbd_pill(key, p))
+                    }),
+            ),
         )
 }
 
@@ -286,7 +254,7 @@ fn render_new_folder(
     div()
         .flex()
         .flex_col()
-        .child(modal_header("New Folder", p, cx))
+        .child(modal_header("icons/folder-plus.svg", "New Folder", p, cx))
         .child(
             div()
                 .p_4()
@@ -296,21 +264,26 @@ fn render_new_folder(
                 .child(
                     div()
                         .text_xs()
-                        .text_color(p.text_muted)
-                        .child("Type folder name and press Enter (Backspace to edit):"),
+                        .text_color(p.text_secondary)
+                        .child("Enter a folder name and press Enter."),
                 )
                 .child(
                     div()
                         .px_3()
                         .py_2()
-                        .rounded_sm()
-                        .bg(p.surface_alt)
+                        .rounded_lg()
+                        .bg(p.surface)
                         .border_1()
-                        .border_color(p.border_active)
+                        .border_color(p.accent)
+                        .font_family(mono_font())
                         .text_xs()
-                        .text_color(p.text)
+                        .text_color(if draft.is_empty() {
+                            p.text_muted
+                        } else {
+                            p.text
+                        })
                         .child(if draft.is_empty() {
-                            "new-folder".to_string()
+                            "new-folder".into()
                         } else {
                             draft
                         }),
@@ -320,17 +293,16 @@ fn render_new_folder(
                         .flex()
                         .justify_end()
                         .gap_2()
-                        .child(modal_btn(
+                        .child(secondary_btn(
                             "mkdir-cancel",
                             "Cancel",
-                            false,
                             p,
                             cx.listener(|this, _, _, cx| this.close_modal(cx)),
                         ))
-                        .child(modal_btn(
+                        .child(primary_btn(
                             "mkdir-ok",
-                            "Create",
-                            true,
+                            Some("icons/folder-plus.svg"),
+                            "Create Folder",
                             p,
                             cx.listener(move |this, _, _, cx| {
                                 this.confirm_new_folder(pane, draft_for_create.clone(), cx);
@@ -350,47 +322,59 @@ fn render_confirm_delete(
     div()
         .flex()
         .flex_col()
-        .child(modal_header("Confirm Delete", p, cx))
+        .child(modal_header("icons/trash.svg", "Confirm Delete", p, cx))
         .child(
             div()
                 .p_4()
                 .flex()
                 .flex_col()
                 .gap_3()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(p.text)
-                        .child(format!("Permanently remove '{name}'?")),
-                )
+                .child(div().text_xs().text_color(p.text).child(format!(
+                    "Permanently remove '{name}'? This cannot be undone."
+                )))
                 .child(
                     div()
                         .flex()
                         .justify_end()
                         .gap_2()
-                        .child(modal_btn(
+                        .child(secondary_btn(
                             "del-cancel",
                             "Cancel",
-                            false,
                             p,
                             cx.listener(|this, _, _, cx| this.close_modal(cx)),
                         ))
-                        .child(modal_btn(
-                            "del-confirm",
-                            "Delete",
-                            true,
-                            p,
-                            cx.listener(move |this, _, _, cx| {
-                                this.execute_delete(pane, path.clone(), cx);
-                            }),
-                        )),
+                        .child(
+                            div()
+                                .id("del-confirm")
+                                .h(px(30.0))
+                                .px_3()
+                                .rounded_md()
+                                .bg(p.danger)
+                                .flex()
+                                .items_center()
+                                .gap_1p5()
+                                .text_xs()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(gpui::white())
+                                .cursor_pointer()
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.execute_delete(pane, path.clone(), cx);
+                                }))
+                                .child(icon("icons/trash.svg", 13.0, gpui::white()))
+                                .child("Delete"),
+                        ),
                 ),
         )
 }
 
-fn modal_header(title: &'static str, p: Palette, cx: &mut Context<FeryApp>) -> impl IntoElement {
+pub fn modal_header(
+    icon_path: &'static str,
+    title: impl Into<String>,
+    p: Palette,
+    cx: &mut Context<FeryApp>,
+) -> impl IntoElement {
     div()
-        .h(px(36.0))
+        .h(px(46.0))
         .px_4()
         .flex()
         .items_center()
@@ -398,58 +382,65 @@ fn modal_header(title: &'static str, p: Palette, cx: &mut Context<FeryApp>) -> i
         .bg(p.header_bg)
         .border_b_1()
         .border_color(p.border)
-        .child(div().text_xs().text_color(p.text).child(title))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(icon(icon_path, 15.0, p.accent_text))
+                .child(
+                    div()
+                        .text_size(px(13.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(p.text)
+                        .child(title.into()),
+                ),
+        )
         .child(
             div()
                 .id("modal-close")
-                .px_1()
-                .text_xs()
-                .text_color(p.text_muted)
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _, _, cx| this.close_modal(cx)))
-                .child("Esc"),
+                .child(kbd_pill("ESC", p)),
         )
 }
 
 fn setting_row(
-    label: &'static str,
-    value: &'static str,
+    title: &'static str,
+    desc: &'static str,
     id: &'static str,
+    checked: bool,
     p: Palette,
     on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 ) -> impl IntoElement {
     div()
-        .px_2()
-        .py_1p5()
-        .rounded_sm()
-        .bg(p.surface_alt)
+        .px_3()
+        .py_2p5()
+        .rounded_lg()
+        .bg(p.surface)
         .border_1()
         .border_color(p.border)
         .flex()
         .items_center()
         .justify_between()
-        .child(div().text_xs().text_color(p.text).child(label))
-        .child(modal_btn(id, value, false, p, on_click))
-}
-
-fn modal_btn(
-    id: impl Into<gpui::ElementId>,
-    label: &'static str,
-    primary: bool,
-    p: Palette,
-    on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
-) -> impl IntoElement {
-    div()
-        .id(id)
-        .px_3()
-        .py_1()
-        .rounded_sm()
-        .bg(if primary { p.accent_bg } else { p.surface })
-        .border_1()
-        .border_color(if primary { p.accent } else { p.border })
-        .text_xs()
-        .text_color(if primary { gpui::white() } else { p.text })
-        .cursor_pointer()
-        .on_click(on_click)
-        .child(label)
+        .gap_3()
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(p.text)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.0))
+                        .text_color(p.text_muted)
+                        .child(desc),
+                ),
+        )
+        .child(toggle_switch(id, checked, p, on_click))
 }

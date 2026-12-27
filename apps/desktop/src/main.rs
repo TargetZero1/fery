@@ -7,6 +7,8 @@ mod app_tools;
 mod connect;
 mod demo;
 mod edit_on_save;
+mod icons;
+mod importer_view;
 mod modals_view;
 mod pane_view;
 mod preview;
@@ -20,6 +22,7 @@ mod ssh_view;
 mod state;
 mod sync_view;
 mod theme;
+mod ui;
 
 use app::{FeryApp, LaunchConfig};
 use demo::{parse_modal_arg, parse_theme_arg};
@@ -49,27 +52,29 @@ fn main() {
         }
     };
 
-    application().run(move |cx: &mut App| {
-        let bounds = Bounds::centered(None, size(px(1360.0), px(840.0)), cx);
-        let bridge_for_view = bridge.clone();
-        let launch_cfg = LaunchConfig {
-            smoke_test: cfg.smoke_test,
-            demo: cfg.demo,
-            theme: cfg.theme,
-            modal: cfg.modal.clone(),
-        };
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: Some(gpui::TitlebarOptions {
-                    title: Some("Fery".into()),
+    application()
+        .with_assets(icons::FeryAssets)
+        .run(move |cx: &mut App| {
+            let bounds = Bounds::centered(None, size(px(1360.0), px(840.0)), cx);
+            let bridge_for_view = bridge.clone();
+            let launch_cfg = LaunchConfig {
+                smoke_test: cfg.smoke_test,
+                demo: cfg.demo,
+                theme: cfg.theme,
+                modal: cfg.modal.clone(),
+            };
+            cx.open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    titlebar: Some(gpui::TitlebarOptions {
+                        title: Some("Fery".into()),
+                        ..Default::default()
+                    }),
                     ..Default::default()
-                }),
-                ..Default::default()
-            },
-            move |_, cx| cx.new(|cx| FeryApp::new(bridge_for_view, launch_cfg, cx)),
-        )
-        .detach_and_log_err(cx);
-        cx.activate(true);
-    });
+                },
+                move |_, cx| cx.new(|cx| FeryApp::new(bridge_for_view, launch_cfg, cx)),
+            )
+            .detach_and_log_err(cx);
+            cx.activate(true);
+        });
 }

@@ -1,6 +1,7 @@
 use crate::connect::{PaneSource, default_local_root, open_pane_backend};
 use crate::demo::seed_demo_workspace;
 use crate::edit_on_save::EditWatchHandle;
+use crate::icons::icon;
 use crate::modals_view::render_modal;
 use crate::pane_view::render_pane;
 use crate::queue_view::render_queue;
@@ -8,9 +9,10 @@ use crate::runtime::TokioBridge;
 use crate::settings::AppSettings;
 use crate::sidebar_view::render_sidebar;
 use crate::state::{ActiveModal, PaneState, QueueItem, SortKey, ThroughputHistory, parent_path};
-use crate::theme::{Palette, ThemeMode};
+use crate::theme::{Palette, ThemeMode, ui_font};
+use crate::ui::{ghost_btn, icon_btn, kbd_pill};
 use fery_core::{Entry, ProfileStore, RemoteProfile, StorageBackend};
-use gpui::{Context, FocusHandle, Window, div, prelude::*, px};
+use gpui::{Context, FocusHandle, FontWeight, Window, div, prelude::*, px};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -199,7 +201,16 @@ impl Render for FeryApp {
         }
 
         let p = Palette::for_mode(self.settings.theme);
-        let theme_label = self.settings.theme.label();
+        let theme_icon = match self.settings.theme {
+            ThemeMode::Dark => "icons/sun.svg",
+            ThemeMode::Light => "icons/moon.svg",
+        };
+        let status_dot =
+            if self.status_banner.starts_with("Error") || self.status_banner.contains("failed") {
+                p.danger
+            } else {
+                p.success
+            };
         let banner = if self.edit_watchers.is_empty() {
             self.status_banner.clone()
         } else {
@@ -214,77 +225,155 @@ impl Render for FeryApp {
             .id("fery-root")
             .track_focus(&self.focus_handle)
             .on_key_down(cx.listener(Self::on_key_down))
+            .font_family(ui_font())
             .relative()
             .size_full()
             .flex()
             .flex_col()
-            .gap_2()
-            .p_2()
-            .bg(p.app_bg)
+            .bg(p.canvas)
+            .text_color(p.text)
             .child(
                 div()
-                    .h(px(36.0))
+                    .h(px(46.0))
                     .px_3()
+                    .flex_none()
                     .flex()
                     .items_center()
                     .justify_between()
-                    .bg(p.surface)
-                    .border_1()
+                    .gap_3()
+                    .bg(p.header_bg)
+                    .border_b_1()
                     .border_color(p.border)
-                    .rounded_md()
                     .child(
                         div()
                             .flex()
                             .items_center()
-                            .gap_3()
-                            .child(div().text_sm().text_color(p.text).child("Fery"))
-                            .child(div().text_xs().text_color(p.text_muted).child(banner)),
+                            .gap_2p5()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .size(px(24.0))
+                                    .rounded_md()
+                                    .bg(p.accent)
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon("icons/logo.svg", 15.0, gpui::white())),
+                            )
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(p.text)
+                                    .child("Fery"),
+                            )
+                            .child(div().w(px(1.0)).h(px(16.0)).bg(p.border_strong))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1p5()
+                                    .min_w_0()
+                                    .px_2()
+                                    .py(px(3.0))
+                                    .rounded_full()
+                                    .bg(p.surface_hover)
+                                    .child(
+                                        div()
+                                            .flex_none()
+                                            .size(px(6.0))
+                                            .rounded_full()
+                                            .bg(status_dot),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(11.5))
+                                            .text_color(p.text_secondary)
+                                            .overflow_hidden()
+                                            .whitespace_nowrap()
+                                            .child(banner),
+                                    ),
+                            ),
                     )
                     .child(
                         div()
+                            .flex_none()
                             .flex()
                             .items_center()
-                            .gap_2()
-                            .child(top_btn(
+                            .gap_1p5()
+                            .child(
+                                div()
+                                    .id("tb-palette")
+                                    .w(px(210.0))
+                                    .h(px(28.0))
+                                    .px_2()
+                                    .rounded_md()
+                                    .bg(p.surface)
+                                    .border_1()
+                                    .border_color(p.border_strong)
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap_2()
+                                    .cursor_pointer()
+                                    .hover(move |s| s.border_color(p.accent))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.palette_selected = 0;
+                                        this.modal = ActiveModal::Palette;
+                                        cx.notify();
+                                    }))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap_1p5()
+                                            .text_xs()
+                                            .text_color(p.text_muted)
+                                            .child(icon("icons/search.svg", 13.0, p.text_muted))
+                                            .child("Commands..."),
+                                    )
+                                    .child(kbd_pill("Ctrl+K", p)),
+                            )
+                            .child(ghost_btn(
                                 "tb-sync",
-                                "Sync (Ctrl+D)",
+                                "icons/sync.svg",
+                                "Sync",
                                 p,
                                 cx.listener(|this, _, _, cx| this.open_sync_diff_modal(cx)),
                             ))
-                            .child(top_btn(
+                            .child(ghost_btn(
                                 "tb-ssh",
+                                "icons/terminal.svg",
                                 "SSH",
                                 p,
                                 cx.listener(|this, _, _, cx| this.open_ssh_modal(cx)),
                             ))
-                            .child(top_btn(
-                                "tb-palette",
-                                "Palette (Ctrl+K)",
+                            .child(div().w(px(1.0)).h(px(16.0)).bg(p.border_strong))
+                            .child(icon_btn(
+                                "tb-theme",
+                                theme_icon,
+                                p.text_secondary,
                                 p,
-                                cx.listener(|this, _, _, cx| {
-                                    this.palette_selected = 0;
-                                    this.modal = ActiveModal::Palette;
-                                    cx.notify();
-                                }),
+                                cx.listener(|this, _, _, cx| this.toggle_theme(cx)),
                             ))
-                            .child(top_btn(
+                            .child(icon_btn(
                                 "tb-settings",
-                                "Settings",
+                                "icons/settings.svg",
+                                p.text_secondary,
                                 p,
                                 cx.listener(|this, _, _, cx| {
                                     this.modal = ActiveModal::Settings;
                                     cx.notify();
                                 }),
                             ))
-                            .child(top_btn(
-                                "tb-theme",
-                                theme_label,
-                                p,
-                                cx.listener(|this, _, _, cx| this.toggle_theme(cx)),
-                            ))
-                            .child(top_btn(
+                            .child(icon_btn(
                                 "tb-queue",
-                                "Queue",
+                                "icons/layers.svg",
+                                if self.show_queue {
+                                    p.accent_text
+                                } else {
+                                    p.text_secondary
+                                },
                                 p,
                                 cx.listener(|this, _, _, cx| {
                                     this.show_queue = !this.show_queue;
@@ -299,7 +388,6 @@ impl Render for FeryApp {
                     .min_h_0()
                     .flex()
                     .flex_row()
-                    .gap_2()
                     .child(render_sidebar(self, p, cx))
                     .child(render_pane(self, 0, p, cx))
                     .child(render_pane(self, 1, p, cx)),
@@ -311,26 +399,4 @@ impl Render for FeryApp {
                 this.child(render_modal(self, p, cx))
             })
     }
-}
-
-fn top_btn(
-    id: impl Into<gpui::ElementId>,
-    label: &'static str,
-    p: Palette,
-    on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
-) -> impl IntoElement {
-    div()
-        .id(id)
-        .px_2p5()
-        .py_1()
-        .rounded_sm()
-        .bg(p.surface_alt)
-        .border_1()
-        .border_color(p.border)
-        .text_xs()
-        .text_color(p.text)
-        .cursor_pointer()
-        .hover(move |s| s.border_color(p.accent))
-        .on_click(on_click)
-        .child(label)
 }

@@ -1,7 +1,9 @@
 use crate::app::FeryApp;
-use crate::theme::Palette;
+use crate::modals_view::modal_header;
+use crate::theme::{Palette, mono_font};
+use crate::ui::{primary_btn, secondary_btn};
 use fery_core::{AuthRef, FeryError, KeychainStore, Protocol, RemoteProfile, Result};
-use gpui::{Context, div, prelude::*, px};
+use gpui::{Context, FontWeight, div, prelude::*, px};
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,32 +170,12 @@ pub fn render_new_profile(
     div()
         .flex()
         .flex_col()
-        .child(
-            div()
-                .h(px(36.0))
-                .px_4()
-                .flex()
-                .items_center()
-                .justify_between()
-                .bg(p.header_bg)
-                .border_b_1()
-                .border_color(p.border)
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(p.text)
-                        .child("New Connection Profile"),
-                )
-                .child(
-                    div()
-                        .id("prof-modal-close")
-                        .text_xs()
-                        .text_color(p.text_muted)
-                        .cursor_pointer()
-                        .on_click(cx.listener(|this, _, _, cx| this.close_modal(cx)))
-                        .child("Esc"),
-                ),
-        )
+        .child(modal_header(
+            "icons/plus.svg",
+            "New Connection Profile",
+            p,
+            cx,
+        ))
         .child(
             div()
                 .p_4()
@@ -205,16 +187,25 @@ pub fn render_new_profile(
                         .flex()
                         .items_center()
                         .justify_between()
-                        .child(div().text_xs().text_color(p.text_muted).child("Protocol"))
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(p.text_secondary)
+                                .child("Protocol"),
+                        )
                         .child(
                             div()
                                 .id("prof-proto-toggle")
+                                .h(px(28.0))
                                 .px_3()
-                                .py_1()
-                                .rounded_sm()
-                                .bg(p.accent_bg)
+                                .rounded_md()
+                                .bg(p.accent_soft)
+                                .flex()
+                                .items_center()
                                 .text_xs()
-                                .text_color(gpui::white())
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(p.accent_text)
                                 .cursor_pointer()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.cycle_profile_protocol(cx);
@@ -271,7 +262,7 @@ pub fn render_new_profile(
                     cx,
                 ))
                 .child(field_row(
-                    "Keychain secret (never saved in TOML)",
+                    "Keychain secret",
                     &masked_secret,
                     ProfileField::Secret,
                     draft.active_field,
@@ -279,42 +270,36 @@ pub fn render_new_profile(
                     cx,
                 ))
                 .when_some(draft.error.clone(), |this, err| {
-                    this.child(div().text_xs().text_color(p.danger).child(err))
+                    this.child(
+                        div()
+                            .px_2p5()
+                            .py_1p5()
+                            .rounded_md()
+                            .bg(p.danger_soft)
+                            .text_xs()
+                            .text_color(p.danger)
+                            .child(err),
+                    )
                 })
                 .child(
                     div()
-                        .pt_1()
+                        .pt_2()
                         .flex()
                         .justify_end()
                         .gap_2()
-                        .child(
-                            div()
-                                .id("prof-cancel")
-                                .px_3()
-                                .py_1()
-                                .rounded_sm()
-                                .bg(p.surface)
-                                .border_1()
-                                .border_color(p.border)
-                                .text_xs()
-                                .text_color(p.text)
-                                .cursor_pointer()
-                                .on_click(cx.listener(|this, _, _, cx| this.close_modal(cx)))
-                                .child("Cancel"),
-                        )
-                        .child(
-                            div()
-                                .id("prof-save")
-                                .px_3()
-                                .py_1()
-                                .rounded_sm()
-                                .bg(p.accent_bg)
-                                .text_xs()
-                                .text_color(gpui::white())
-                                .cursor_pointer()
-                                .on_click(cx.listener(|this, _, _, cx| this.save_new_profile(cx)))
-                                .child("Save Profile"),
-                        ),
+                        .child(secondary_btn(
+                            "prof-cancel",
+                            "Cancel",
+                            p,
+                            cx.listener(|this, _, _, cx| this.close_modal(cx)),
+                        ))
+                        .child(primary_btn(
+                            "prof-save",
+                            Some("icons/shield.svg"),
+                            "Save to Keychain",
+                            p,
+                            cx.listener(|this, _, _, cx| this.save_new_profile(cx)),
+                        )),
                 ),
         )
 }
@@ -340,29 +325,41 @@ fn field_row(
 
     div()
         .id(id_tag)
-        .px_2()
-        .py_1()
-        .rounded_sm()
-        .bg(p.surface_alt)
+        .h(px(34.0))
+        .px_3()
+        .rounded_lg()
+        .bg(p.surface)
         .border_1()
-        .border_color(if is_active { p.border_active } else { p.border })
+        .border_color(if is_active { p.accent } else { p.border })
         .flex()
         .items_center()
         .justify_between()
-        .gap_2()
+        .gap_3()
         .cursor_pointer()
         .on_click(cx.listener(move |this, _, _, cx| {
             this.select_profile_field(field, cx);
         }))
-        .child(div().text_xs().text_color(p.text_muted).child(label))
+        .child(
+            div()
+                .flex_none()
+                .text_xs()
+                .text_color(p.text_muted)
+                .child(label),
+        )
         .child(
             div()
                 .flex_1()
                 .min_w_0()
+                .text_right()
                 .overflow_hidden()
                 .whitespace_nowrap()
+                .font_family(mono_font())
                 .text_xs()
-                .text_color(p.text)
+                .text_color(if value.is_empty() {
+                    p.text_muted
+                } else {
+                    p.text
+                })
                 .child(if value.is_empty() { "—" } else { value }.to_string()),
         )
 }
