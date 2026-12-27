@@ -371,10 +371,7 @@ impl FeryApp {
     pub fn toggle_show_hidden(&mut self, cx: &mut Context<Self>) {
         self.settings.show_hidden = !self.settings.show_hidden;
         let _ = self.settings.save_default();
-        for pane in &mut self.panes {
-            pane.recompute_visible(self.settings.show_hidden, "");
-        }
-        cx.notify();
+        self.recompute_active_filter(cx);
     }
 
     pub fn adjust_concurrency(&mut self, delta: isize, cx: &mut Context<Self>) {
@@ -395,6 +392,9 @@ impl FeryApp {
             PaletteAction::CopySelection => {
                 self.copy_selected_between(self.active_pane, 1 - self.active_pane, cx);
             }
+            PaletteAction::PreviewSelected => self.preview_selected(self.active_pane, cx),
+            PaletteAction::EditSelected => self.edit_selected_on_save(self.active_pane, cx),
+            PaletteAction::NewProfile => self.open_new_profile_modal(cx),
             PaletteAction::RefreshActive => self.refresh_pane(self.active_pane, cx),
             PaletteAction::ToggleTheme => self.toggle_theme(cx),
             PaletteAction::OpenImporter => self.open_importer_modal(cx),

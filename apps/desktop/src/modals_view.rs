@@ -1,4 +1,6 @@
 use crate::app::FeryApp;
+use crate::preview_view::render_preview;
+use crate::profile_modal::render_new_profile;
 use crate::state::{ActiveModal, palette_items};
 use crate::theme::Palette;
 use gpui::{Context, div, prelude::*, px};
@@ -8,7 +10,9 @@ pub fn render_modal(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
         ActiveModal::None => return div().into_any_element(),
         ActiveModal::Importer(res) => render_importer(res, p, cx).into_any_element(),
         ActiveModal::Settings => render_settings(app, p, cx).into_any_element(),
-        ActiveModal::Palette => render_palette(p, cx).into_any_element(),
+        ActiveModal::Palette => render_palette(app, p, cx).into_any_element(),
+        ActiveModal::Preview(data) => render_preview(data, p, cx).into_any_element(),
+        ActiveModal::NewProfile(draft) => render_new_profile(draft, p, cx).into_any_element(),
         ActiveModal::NewFolder { pane, draft } => {
             render_new_folder(*pane, draft.clone(), p, cx).into_any_element()
         }
@@ -227,11 +231,12 @@ fn render_settings(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> impl
         )
 }
 
-fn render_palette(p: Palette, cx: &mut Context<FeryApp>) -> impl IntoElement {
+fn render_palette(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> impl IntoElement {
+    let selected = app.palette_selected;
     div()
         .flex()
         .flex_col()
-        .child(modal_header("Command Palette", p, cx))
+        .child(modal_header("Command Palette (Up/Down + Enter)", p, cx))
         .child(
             div()
                 .p_3()
@@ -244,14 +249,15 @@ fn render_palette(p: Palette, cx: &mut Context<FeryApp>) -> impl IntoElement {
                         .enumerate()
                         .map(|(ix, (label, key, action))| {
                             let act = *action;
+                            let is_sel = ix == selected;
                             div()
                                 .id(("pal-item", ix))
                                 .px_3()
                                 .py_2()
                                 .rounded_sm()
-                                .bg(p.surface_alt)
+                                .bg(if is_sel { p.row_sel } else { p.surface_alt })
                                 .border_1()
-                                .border_color(p.border)
+                                .border_color(if is_sel { p.border_active } else { p.border })
                                 .flex()
                                 .justify_between()
                                 .cursor_pointer()

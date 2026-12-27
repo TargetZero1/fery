@@ -1,4 +1,6 @@
 use crate::connect::PaneSource;
+use crate::preview::PreviewData;
+use crate::profile_modal::ProfileDraft;
 use fery_core::{Entry, StorageBackend};
 use fery_import::ImportResult;
 use fery_transfer::TransferControl;
@@ -147,6 +149,29 @@ pub fn parent_path(current: &str) -> String {
         Some((parent, _)) => parent.to_string(),
         None => String::new(),
     }
+}
+
+pub fn format_epoch_utc(secs: i64) -> String {
+    if secs < 0 {
+        return "—".to_string();
+    }
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    let hour = rem / 3_600;
+    let minute = (rem % 3_600) / 60;
+
+    // Howard Hinnant's civil-from-days algorithm (UTC).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if m <= 2 { y + 1 } else { y };
+    format!("{year:04}-{m:02}-{d:02} {hour:02}:{minute:02}")
 }
 
 pub fn format_size(bytes: u64, is_dir: bool) -> String {
@@ -308,6 +333,8 @@ pub enum ActiveModal {
     Importer(ImportResult),
     Settings,
     Palette,
+    Preview(PreviewData),
+    NewProfile(ProfileDraft),
     NewFolder {
         pane: usize,
         draft: String,
@@ -323,6 +350,9 @@ pub enum ActiveModal {
 pub enum PaletteAction {
     CopySelection,
     RefreshActive,
+    PreviewSelected,
+    EditSelected,
+    NewProfile,
     ToggleTheme,
     OpenImporter,
     OpenSettings,
@@ -337,7 +367,22 @@ pub fn palette_items() -> &'static [(&'static str, &'static str, PaletteAction)]
             "F5",
             PaletteAction::CopySelection,
         ),
+        (
+            "Quick Look preview selected file",
+            "Space",
+            PaletteAction::PreviewSelected,
+        ),
+        (
+            "Edit selected file (auto-upload on save)",
+            "Ctrl+E",
+            PaletteAction::EditSelected,
+        ),
         ("Refresh active pane", "F6", PaletteAction::RefreshActive),
+        (
+            "New connection profile (keychain-backed)",
+            "Ctrl+N",
+            PaletteAction::NewProfile,
+        ),
         (
             "New folder in active pane",
             "Ctrl+Shift+N",
@@ -405,6 +450,13 @@ mod tests {
         assert_eq!(parent_path("docs"), "");
         assert_eq!(parent_path("a/b/c"), "a/b");
         assert_eq!(parent_path("/a/b/"), "a");
+    }
+
+    #[test]
+    fn formats_utc_timestamps_cleanly() {
+        assert_eq!(format_epoch_utc(0), "1970-01-01 00:00");
+        assert_eq!(format_epoch_utc(1_766_859_000), "2025-12-27 18:10");
+        assert_eq!(format_epoch_utc(-1), "—");
     }
 
     #[test]

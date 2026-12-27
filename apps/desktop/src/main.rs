@@ -2,9 +2,14 @@
 
 mod app;
 mod app_actions;
+mod app_tools;
 mod connect;
+mod edit_on_save;
 mod modals_view;
 mod pane_view;
+mod preview;
+mod preview_view;
+mod profile_modal;
 mod queue_view;
 mod runtime;
 mod settings;

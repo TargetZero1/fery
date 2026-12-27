@@ -65,6 +65,24 @@ pub fn render_sidebar(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> i
                 )
                 .child(
                     div()
+                        .id("sidebar-new-profile")
+                        .px_2()
+                        .py_1()
+                        .rounded_sm()
+                        .bg(p.surface_alt)
+                        .border_1()
+                        .border_color(p.border)
+                        .text_xs()
+                        .text_color(p.text)
+                        .cursor_pointer()
+                        .hover(move |s| s.border_color(p.accent))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.open_new_profile_modal(cx);
+                        }))
+                        .child("+ New Profile"),
+                )
+                .child(
+                    div()
                         .id("sidebar-import-btn")
                         .px_2()
                         .py_1()

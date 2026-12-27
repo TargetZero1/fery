@@ -1,5 +1,5 @@
 use crate::app::FeryApp;
-use crate::state::{DragEntry, SortKey, format_size};
+use crate::state::{DragEntry, SortKey, format_epoch_utc, format_size};
 use crate::theme::Palette;
 use gpui::{Context, div, prelude::*, px, uniform_list};
 
@@ -154,6 +154,18 @@ pub fn render_pane(
                     }),
                 ))
                 .child(action_btn(
+                    ("prev", pane_idx),
+                    "Preview",
+                    p,
+                    cx.listener(move |this, _, _, cx| this.preview_selected(pane_idx, cx)),
+                ))
+                .child(action_btn(
+                    ("edit", pane_idx),
+                    "Edit",
+                    p,
+                    cx.listener(move |this, _, _, cx| this.edit_selected_on_save(pane_idx, cx)),
+                ))
+                .child(action_btn(
                     ("del", pane_idx),
                     "Del",
                     p,
@@ -176,6 +188,32 @@ pub fn render_pane(
                         .child(current_path),
                 ),
         )
+        .when(app.filter_active || !app.filter_query.is_empty(), |this| {
+            let ftext = if app.filter_query.is_empty() {
+                "Type to filter active pane (Esc to clear)...".to_string()
+            } else {
+                format!("Filter: {}", app.filter_query)
+            };
+            this.child(
+                div()
+                    .px_3()
+                    .py_1()
+                    .bg(p.surface_alt)
+                    .border_b_1()
+                    .border_color(if app.filter_active && is_active {
+                        p.border_active
+                    } else {
+                        p.border
+                    })
+                    .text_xs()
+                    .text_color(if app.filter_query.is_empty() {
+                        p.text_dim
+                    } else {
+                        p.text
+                    })
+                    .child(ftext),
+            )
+        })
         .when_some(error_msg, |this, msg| {
             this.child(
                 div()
@@ -225,7 +263,7 @@ pub fn render_pane(
                 .child(
                     div()
                         .id(("sort-mod", pane_idx))
-                        .w(px(120.0))
+                        .w(px(126.0))
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.sort_pane(pane_idx, SortKey::Modified, cx);
@@ -256,7 +294,7 @@ pub fn render_pane(
                                 let prefix = if entry.is_dir() { "[D] " } else { "" };
                                 let mod_text = entry
                                     .modified_epoch_secs
-                                    .map(|s| s.to_string())
+                                    .map(format_epoch_utc)
                                     .unwrap_or_else(|| "—".to_string());
                                 let drag = DragEntry::new(
                                     pane_idx,
@@ -309,7 +347,7 @@ pub fn render_pane(
                                             .child(format_size(entry.size, is_dir)),
                                     )
                                     .child(
-                                        div().w(px(120.0)).text_color(p.text_dim).child(mod_text),
+                                        div().w(px(126.0)).text_color(p.text_dim).child(mod_text),
                                     )
                             })
                             .collect()

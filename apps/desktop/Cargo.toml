@@ -14,6 +14,7 @@ name = "fery-desktop"
 path = "src/main.rs"
 
 [dependencies]
+bytes.workspace = true
 fery-core.workspace = true
 fery-import.workspace = true
 fery-cloud.workspace = true
@@ -21,6 +22,7 @@ fery-sftp.workspace = true
 fery-transfer.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
+notify.workspace = true
 tokio.workspace = true
 directories.workspace = true
 serde.workspace = true

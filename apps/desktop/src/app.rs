@@ -1,11 +1,14 @@
 use crate::connect::{PaneSource, default_local_root, open_pane_backend};
+use crate::edit_on_save::EditWatchHandle;
 use crate::modals_view::render_modal;
 use crate::pane_view::render_pane;
 use crate::queue_view::render_queue;
 use crate::runtime::TokioBridge;
 use crate::settings::AppSettings;
 use crate::sidebar_view::render_sidebar;
-use crate::state::{ActiveModal, PaneState, QueueItem, SortKey, ThroughputHistory, parent_path};
+use crate::state::{
+    ActiveModal, PaneState, QueueItem, SortKey, ThroughputHistory, palette_items, parent_path,
+};
 use crate::theme::Palette;
 use fery_core::{Entry, ProfileStore, RemoteProfile, StorageBackend};
 use gpui::{Context, FocusHandle, KeyDownEvent, ScrollStrategy, Window, div, prelude::*, px};
@@ -26,6 +29,10 @@ pub struct FeryApp {
     pub throughput: ThroughputHistory,
     pub show_queue: bool,
     pub modal: ActiveModal,
+    pub palette_selected: usize,
+    pub filter_query: String,
+    pub filter_active: bool,
+    pub edit_watchers: Vec<EditWatchHandle>,
     pub status_banner: String,
     pub(crate) next_job_id: u64,
     smoke_test: bool,
@@ -53,6 +60,10 @@ impl FeryApp {
             throughput: ThroughputHistory::new(),
             show_queue: true,
             modal: ActiveModal::None,
+            palette_selected: 0,
+            filter_query: String::new(),
+            filter_active: false,
+            edit_watchers: Vec::new(),
             status_banner: "Ready".to_string(),
             next_job_id: 1,
             smoke_test,
@@ -133,7 +144,7 @@ impl FeryApp {
                         pane.entries = entries;
                         pane.selected = None;
                         pane.error = None;
-                        pane.recompute_visible(app.settings.show_hidden, "");
+                        pane.recompute_visible(app.settings.show_hidden, &app.filter_query);
                         app.status_banner = format!("Loaded {}", pane.source.display_label());
                     }
                     Err(err) => {
@@ -158,7 +169,7 @@ impl FeryApp {
     }
 
     pub fn sort_pane(&mut self, pane_idx: usize, key: SortKey, cx: &mut Context<Self>) {
-        self.panes[pane_idx].toggle_sort(key, self.settings.show_hidden, "");
+        self.panes[pane_idx].toggle_sort(key, self.settings.show_hidden, &self.filter_query);
         cx.notify();
     }
 
@@ -184,13 +195,76 @@ impl FeryApp {
             return;
         }
 
+        if let ActiveModal::NewProfile(draft) = &mut self.modal {
+            match key {
+                "escape" => self.modal = ActiveModal::None,
+                "enter" => {
+                    self.save_new_profile(cx);
+                    return;
+                }
+                "backspace" => {
+                    draft.active_text_mut().pop();
+                }
+                k if k.len() == 1 && !ctrl => draft.active_text_mut().push_str(k),
+                _ => {}
+            }
+            cx.notify();
+            return;
+        }
+
+        if matches!(self.modal, ActiveModal::Palette) {
+            let count = palette_items().len();
+            match key {
+                "escape" => {
+                    self.close_modal(cx);
+                    return;
+                }
+                "up" => {
+                    self.palette_selected = self.palette_selected.saturating_sub(1);
+                    cx.notify();
+                    return;
+                }
+                "down" => {
+                    self.palette_selected = (self.palette_selected + 1).min(count - 1);
+                    cx.notify();
+                    return;
+                }
+                "enter" => {
+                    let (_, _, act) = palette_items()[self.palette_selected];
+                    self.run_palette_action(act, cx);
+                    return;
+                }
+                _ => return,
+            }
+        }
+
         if key == "escape" {
-            self.close_modal(cx);
+            if self.filter_active || !self.filter_query.is_empty() {
+                self.filter_active = false;
+                self.filter_query.clear();
+                self.recompute_active_filter(cx);
+            } else {
+                self.close_modal(cx);
+            }
             return;
         }
         if ctrl && key == "k" {
+            self.palette_selected = 0;
             self.modal = ActiveModal::Palette;
             cx.notify();
+            return;
+        }
+        if ctrl && key == "n" {
+            self.open_new_profile_modal(cx);
+            return;
+        }
+        if ctrl && key == "f" {
+            self.filter_active = true;
+            cx.notify();
+            return;
+        }
+        if ctrl && key == "e" {
+            self.edit_selected_on_save(self.active_pane, cx);
             return;
         }
         if ctrl && key == "," {
@@ -215,7 +289,31 @@ impl FeryApp {
             return;
         }
 
+        if self.filter_active {
+            match key {
+                "enter" => {
+                    self.filter_active = false;
+                    cx.notify();
+                }
+                "backspace" => {
+                    self.filter_query.pop();
+                    self.recompute_active_filter(cx);
+                }
+                k if k.len() == 1 && !ctrl => {
+                    self.filter_query.push_str(k);
+                    self.recompute_active_filter(cx);
+                }
+                _ => {}
+            }
+            return;
+        }
+
         match key {
+            "/" => {
+                self.filter_active = true;
+                cx.notify();
+            }
+            "space" => self.preview_selected(self.active_pane, cx),
             "tab" => {
                 self.active_pane = 1 - self.active_pane;
                 cx.notify();
@@ -271,7 +369,15 @@ impl Render for FeryApp {
 
         let p = Palette::for_mode(self.settings.theme);
         let theme_label = self.settings.theme.label();
-        let banner = self.status_banner.clone();
+        let banner = if self.edit_watchers.is_empty() {
+            self.status_banner.clone()
+        } else {
+            format!(
+                "{} · {} editing",
+                self.status_banner,
+                self.edit_watchers.len()
+            )
+        };
 
         div()
             .id("fery-root")
