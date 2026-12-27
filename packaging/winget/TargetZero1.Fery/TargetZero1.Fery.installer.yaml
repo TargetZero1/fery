@@ -9,6 +9,6 @@ ReleaseDate: 2026-12-28
 Installers:
 - Architecture: x64
   InstallerUrl: https://github.com/TargetZero1/fery/releases/download/v0.3.0/Fery_0.3.0_x64-setup.exe
-  InstallerSha256: 3C1C5B91C2E0977CA817DF68D38A09242986C69126EC7653C52768C2FD7CE169
+  InstallerSha256: 72B01A6C523DD01745AEAB0F6B82AE731DD873DEE626157C61BA6053A595A11E
 ManifestType: installer
 ManifestVersion: 1.10.0
