@@ -1,5 +1,6 @@
 //! Semaphore-bounded parallel transfer planner and executor.
 
+use crate::control::TransferControl;
 use crate::hash::blake3_hex;
 use fery_core::{
     FeryError, Result, StorageBackend, TransferProgress, TransferSummary, sanitize_rel_path,
@@ -48,7 +49,6 @@ struct PlannedFile {
 pub struct TransferEngine;
 
 impl TransferEngine {
-    /// Copy a file or directory tree from `src_root` on `src` into `dst_root` on `dst`.
     pub async fn copy_tree(
         src: Arc<dyn StorageBackend>,
         src_root: &str,
@@ -57,7 +57,22 @@ impl TransferEngine {
         opts: TransferOptions,
         progress_tx: Option<mpsc::Sender<TransferProgress>>,
     ) -> Result<TransferSummary> {
+        Self::copy_tree_with_control(src, src_root, dst, dst_root, opts, progress_tx, None).await
+    }
+
+    pub async fn copy_tree_with_control(
+        src: Arc<dyn StorageBackend>,
+        src_root: &str,
+        dst: Arc<dyn StorageBackend>,
+        dst_root: &str,
+        opts: TransferOptions,
+        progress_tx: Option<mpsc::Sender<TransferProgress>>,
+        control: Option<TransferControl>,
+    ) -> Result<TransferSummary> {
         let started = Instant::now();
+        if let Some(ctrl) = &control {
+            ctrl.wait_if_paused().await?;
+        }
         let plan = plan_copy(src.as_ref(), src_root, dst_root).await?;
         let files_total = plan.len() as u64;
         let bytes_total: u64 = plan.iter().map(|f| f.size).sum();
@@ -74,18 +89,28 @@ impl TransferEngine {
             let files_done = Arc::clone(&files_done);
             let bytes_done = Arc::clone(&bytes_done);
             let tx = progress_tx.clone();
+            let ctrl = control.clone();
             let verify = opts.verify_integrity;
 
             tasks.push(tokio::spawn(async move {
+                if let Some(c) = &ctrl {
+                    c.wait_if_paused().await?;
+                }
                 let _permit = sem
                     .acquire_owned()
                     .await
                     .map_err(|_| FeryError::backend("transfer", "semaphore closed"))?;
 
+                if let Some(c) = &ctrl {
+                    c.wait_if_paused().await?;
+                }
                 let payload = src.read_bytes(&item.src_path).await?;
                 let payload_len = payload.len() as u64;
                 let expected_hash = verify.then(|| blake3_hex(&payload));
 
+                if let Some(c) = &ctrl {
+                    c.wait_if_paused().await?;
+                }
                 dst.write_bytes(&item.dst_path, payload).await?;
 
                 if let Some(expected) = expected_hash {
@@ -119,6 +144,11 @@ impl TransferEngine {
 
         let mut transferred_bytes = 0u64;
         while let Some(joined) = tasks.next().await {
+            if let Some(ctrl) = &control
+                && ctrl.is_cancelled()
+            {
+                return Err(FeryError::Cancelled);
+            }
             let len = joined
                 .map_err(|e| FeryError::backend("transfer", format!("task join failed: {e}")))??;
             transferred_bytes += len;

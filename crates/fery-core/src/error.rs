@@ -43,6 +43,9 @@ pub enum FeryError {
         expected: String,
         actual: String,
     },
+
+    #[error("transfer cancelled")]
+    Cancelled,
 }
 
 impl FeryError {
