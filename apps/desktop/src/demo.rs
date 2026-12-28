@@ -116,7 +116,9 @@ pub fn seed_demo_workspace(
 
     match initial_modal {
         Some("sync") => app.open_sync_diff_modal(cx),
-        Some("importer") => app.open_importer_modal(cx),
+        Some("importer") => {
+            app.modal = crate::state::ActiveModal::Importer(demo_import_result());
+        }
         Some("palette") => {
             app.modal = crate::state::ActiveModal::Palette;
         }
@@ -126,6 +128,30 @@ pub fn seed_demo_workspace(
         _ => {}
     }
     cx.notify();
+}
+
+fn demo_import_result() -> fery_import::ImportResult {
+    let mut prod_web = RemoteProfile::new("prod-web", Protocol::Sftp);
+    prod_web.host = Some("prod.example.com".into());
+    prod_web.port = Some(22);
+    prod_web.username = Some("deploy".into());
+
+    let mut r2_assets = RemoteProfile::new("r2-assets", Protocol::R2);
+    r2_assets.bucket = Some("prod-assets".into());
+
+    let mut staging_s3 = RemoteProfile::new("staging-s3", Protocol::S3);
+    staging_s3.bucket = Some("staging-builds".into());
+
+    let mut legacy_sftp = RemoteProfile::new("legacy-sftp", Protocol::Sftp);
+    legacy_sftp.host = Some("files.acme.dev".into());
+    legacy_sftp.port = Some(2222);
+
+    fery_import::ImportResult {
+        profiles: vec![prod_web, r2_assets, staging_s3, legacy_sftp],
+        warnings: vec![
+            "FileZilla entry 'legacy-sftp': embedded password was stripped; store credentials in the OS keychain.".into(),
+        ],
+    }
 }
 
 fn futures_lite_list(dir: &PathBuf) -> std::io::Result<Vec<fery_core::Entry>> {
