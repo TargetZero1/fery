@@ -35,7 +35,7 @@ Fery ships incrementally with verified milestones rather than dumping an unteste
 - [x] Expand OpenDAL targets (GCS, Azure Blob)
 - [x] Desktop multi-select, batch copy/delete, clickable breadcrumbs, `Ctrl+L` path jump, `F2` inline file rename
 - [x] Persistent Transfer History, New Profile **Test Connection**, bandwidth throttling, and resumable checkpoints
-- [ ] Pure-Rust FTPS (`crates/fery-ftps` via `suppaftp` + `tokio-rustls-ring`, see `docs/adr/005-ftps-and-resumable-transfers.md`)
+- [x] Pure-Rust FTPS (`crates/fery-ftps` via `suppaftp` + `tokio-rustls-ring`, see `docs/adr/005-ftps-and-resumable-transfers.md`)
 
 ## Phase 5 — Optional Hardened MCP Server (`v0.5.0`) *(Complete)*
 - [x] Opt-in stdio JSON-RPC MCP server (`crates/fery-mcp`, `fery mcp`) for AI coding agents

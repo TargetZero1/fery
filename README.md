@@ -52,7 +52,7 @@ Built on **GPUI `0.3.x`** (not Electron, not Tauri WebView, not JVM). Launches i
 <td width="33%" valign="top">
 
 ### One safe core, every protocol
-`fery-core` + Apache OpenDAL + `russh` power **Local, SFTP, S3, Cloudflare R2, Backblaze B2, MinIO, Google Cloud Storage, Azure Blob, and WebDAV** with workspace-wide `unsafe_code = "forbid"`.
+`fery-core` + Apache OpenDAL + `russh` + `suppaftp`/`rustls` power **Local, SFTP, explicit FTPS (`AUTH TLS`), S3, Cloudflare R2, Backblaze B2, MinIO, Google Cloud Storage, Azure Blob, and WebDAV** with workspace-wide `unsafe_code = "forbid"`.
 
 </td>
 <td width="33%" valign="top">
@@ -90,7 +90,7 @@ FileZilla still ships ad-bundled Windows installers and paywalls S3 behind Pro. 
 
 ### Current limitations
 
-- **FTPS (`AUTH TLS`)** is not wired yet (design documented in [`docs/adr/005-ftps-and-resumable-transfers.md`](docs/adr/005-ftps-and-resumable-transfers.md)).
+- **Implicit FTPS (port 990)** is not enabled by default; explicit FTPS (`AUTH TLS` + `PROT P`) is supported with TLS session reuse.
 - **Prebuilt binaries** currently cover Windows x64; macOS and Linux users build from source with the scripts in `scripts/`.
 - **Folder rename (`F2`)** is not supported yet (single regular files rename safely via copy + delete up to `64 MiB`).
 - **Native Windows titlebar** follows the OS Light/Dark mode (GPUI `0.3.0` does not expose a safe public override under `unsafe_code = "forbid"`).
@@ -193,7 +193,7 @@ fery mcp --profile r2-assets --prefix public
 
 ## Security and trust
 
-- **`unsafe_code = "forbid"`** across all 8 workspace crates.
+- **`unsafe_code = "forbid"`** across all 9 workspace crates.
 - **No plaintext secrets saved to disk:** Profiles store only `AuthRef` handles; passwords live in the OS keychain (`windows-native`, `apple-native`, `linux-native-sync-persistent` + `crypto-rust`).
 - **Atomic writes & traversal defense:** Local writes stage to a sibling temp file and rename atomically; relative paths are rejected on `..`, NUL bytes, or root escapes.
 - **Supply chain:** Tracked `Cargo.lock`, `deny.toml`, and `SHA256SUMS.txt` on every release.

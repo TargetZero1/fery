@@ -21,7 +21,7 @@ Hi HN, I built **Fery** because I wanted a clean, MIT-licensed dual-pane file ma
 
 What it includes:
 - Native GPUI `0.3.x` desktop app (`~204 ms` warm start, `~98 MB` RAM with 200k rows loaded in our Phase 1 spike).
-- Workspace-wide `unsafe_code = "forbid"` across 8 Rust 2024 crates (`fery-core`, `fery-import`, `fery-cloud`, `fery-sftp`, `fery-transfer`, `fery-mcp`, `fery-cli`, `fery-desktop`).
+- Workspace-wide `unsafe_code = "forbid"` across 9 Rust 2024 crates (`fery-core`, `fery-import`, `fery-cloud`, `fery-sftp`, `fery-ftps`, `fery-transfer`, `fery-mcp`, `fery-cli`, `fery-desktop`).
 - Zero plaintext passwords on disk: profiles keep only `AuthRef` handles (SSH key paths, env vars, or native OS keychain via `keyring`), and FileZilla XML imports strip embedded `<Pass>` tags with a warning.
 - Dual-pane multi-select, batch drag/copy/delete, clickable breadcrumbs, `Ctrl+L` path jump, `F2` inline file rename, delta sync diff (`Ctrl+D`), Quick Look (`Space`/`Enter`), Edit-on-Save (`Ctrl+E`), SSH command runner (`Ctrl+Shift+T`), persistent transfer history, and a New Profile "Test Connection" button.
 - An optional hardened stdio MCP server (`fery mcp`) for coding agents: read-only by default, requires `--root` or `--profile`, enforces segment-boundary and symlink/dangling-symlink `PathJail`, scrubs common secrets, caps output sizes, and never exposes a delete tool.
@@ -32,7 +32,7 @@ Reproducible CLI benchmarks on Windows x64 (`fery.exe`, 7.87 MB, median of 3 run
 - `fery bench` 200x64 KiB BLAKE3: 3,601.0 ms (`parallel=1`) vs 1,337.7 ms (`parallel=8`)
 
 What it does not do yet:
-- FTPS (`AUTH TLS`) is not implemented yet (design notes in `docs/adr/005-ftps-and-resumable-transfers.md`).
+- Implicit FTPS (port 990) is not enabled by default; explicit FTPS (`AUTH TLS` + `PROT P`) is supported via `suppaftp` + `tokio-rustls-ring` with TLS session reuse.
 - Prebuilt releases are Windows x64 only for now; macOS and Linux users build from source via `scripts/`.
 - Folder rename via `F2` is not implemented yet (regular files rename via copy + delete up to 64 MiB).
 - On Windows, the native titlebar follows the OS theme rather than Fery's Light/Dark toggle because GPUI `0.3.0` does not expose a safe override under `unsafe_code = "forbid"`.
@@ -53,10 +53,11 @@ Happy to answer questions about GPUI, OpenDAL, `russh`, or the MCP sandboxing de
 **Body:**
 Sharing **Fery**, a multi-crate Rust 2024 project (`unsafe_code = "forbid"` workspace-wide) combining a native GPUI desktop client, a 7.87 MB CLI, and an opt-in stdio MCP server.
 
-Architecture (`8` crates):
+Architecture (`9` crates):
 - `fery-core`: domain types, `FeryUri` parser, `StorageBackend` trait, atomic writes, `ProfileStore`, and `keyring` OS keychain wrapper.
 - `fery-cloud`: Apache OpenDAL (`fs`, `s3`/R2/B2/MinIO, `gcs`, `azblob`, `webdav`) with `moka` TTL/LRU metadata caching.
 - `fery-sftp`: pure-Rust `russh` + `russh-sftp` with strict host key checks and one-shot SSH command execution reusing the active session.
+- `fery-ftps`: pure-Rust explicit FTPS (`AUTH TLS` + `PROT P`) via `suppaftp` + `tokio-rustls-ring` (`rustls-native-certs` + shared session cache for `vsftpd` `require_ssl_reuse`).
 - `fery-transfer`: semaphore-bounded parallel transfers (`1..=64`), BLAKE3 verification, delta sync planner, shared token-bucket `BandwidthLimiter`, and atomic `TransferCheckpoint` resume state.
 - `fery-import`: dry-run-first parsers for `~/.ssh/config`, `~/.aws/{config,credentials}`, and FileZilla `sitemanager.xml` (strips embedded passwords).
 - `fery-mcp`: small custom stdio JSON-RPC 2.0 server supporting both `2025-11-25` and stateless `2026-07-28`, written without pulling in heavy macro/schema SDK trees.
@@ -68,7 +69,7 @@ Interesting Rust/GPUI details we hit along the way:
 - **No-`unsafe` Windows titlebar:** Checked `gpui_platform_windows-0.3.0` and confirmed `DWMWA_USE_IMMERSIVE_DARK_MODE` is only set on OS `ImmersiveColorSet` events, so we stayed with the native frame instead of dropping `forbid(unsafe_code)`.
 - **MCP security:** Defending against colliding-prefix (`CVE-2025-53110`) and symlink/dangling-symlink (`CVE-2025-53109`) escapes with component-wise `PathJail`, plus routing `tracing_subscriber` strictly to `stderr` so `RUST_LOG` never corrupts `stdout` JSON-RPC framing.
 
-Current limitations: FTPS is planned (ADR 005 evaluates `suppaftp` + `tokio-rustls-ring` reusing `ring 0.17.14`), prebuilt installers are Windows x64 only for now, and `F2` rename covers regular files only.
+Current limitations: implicit FTPS (port 990) is not enabled by default (explicit `AUTH TLS` + `PROT P` is live), prebuilt installers are Windows x64 only for now, and `F2` rename covers regular files only.
 
 Code & reproducible benchmarks: https://github.com/TargetZero1/fery
 Feedback and code review on the crate boundaries, `PathJail`, or transfer engine are very welcome.
@@ -92,7 +93,7 @@ Why it might fit a homelab workflow:
 
 Limitations right now:
 - Prebuilt binaries are Windows x64 (Scoop or direct installer/portable zip). macOS and Linux users build from source with the included scripts.
-- FTPS is not implemented yet (SFTP, S3, R2, B2, MinIO, GCS, Azure Blob, and WebDAV are live).
+- Implicit FTPS (port 990) is not enabled by default (SFTP, explicit FTPS `AUTH TLS`, S3, R2, B2, MinIO, GCS, Azure Blob, and WebDAV are live).
 - No folder rename yet.
 
 GitHub: https://github.com/TargetZero1/fery

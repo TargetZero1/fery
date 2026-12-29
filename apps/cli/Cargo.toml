@@ -20,6 +20,7 @@ clap.workspace = true
 directories.workspace = true
 fery-cloud.workspace = true
 fery-core.workspace = true
+fery-ftps.workspace = true
 fery-import.workspace = true
 fery-mcp.workspace = true
 fery-sftp.workspace = true

@@ -2,6 +2,7 @@ use fery_cloud::{AzblobConfig, CloudBackend, GcsConfig, S3Config, WebdavConfig};
 use fery_core::{
     AuthRef, FeryError, KeychainStore, Protocol, RemoteProfile, Result, StorageBackend,
 };
+use fery_ftps::{FtpsBackend, FtpsConfig};
 use fery_import::{ImportResult, import_aws_files, import_filezilla_file, import_ssh_file};
 use fery_sftp::{HostKeyPolicy, SftpAuth, SftpBackend, SftpConfig};
 use std::path::PathBuf;
@@ -190,10 +191,33 @@ async fn backend_with_inline_secret(
                 account_key: Some(key),
             })?))
         }
-        Protocol::Ftps => Err(FeryError::Unsupported(
-            "FTPS backend is not implemented yet".into(),
-        )),
+        Protocol::Ftps => connect_ftps(profile, secret.to_string()).await,
     }
+}
+
+async fn connect_ftps(
+    profile: &RemoteProfile,
+    password: String,
+) -> Result<Arc<dyn StorageBackend>> {
+    let host = profile.host.clone().ok_or_else(|| FeryError::InvalidUri {
+        uri: profile.name.clone(),
+        reason: "FTPS profile requires host".into(),
+    })?;
+    let username = profile
+        .username
+        .clone()
+        .ok_or_else(|| FeryError::Auth("FTPS profile requires username".into()))?;
+    let mut cfg = FtpsConfig::new(host, username, password);
+    if let Some(port) = profile.port {
+        cfg.port = port;
+    }
+    if let Some(root) = &profile.root {
+        cfg.root = root.clone();
+    }
+    if let Some(ca) = profile.options.get("ca_cert") {
+        cfg.ca_pem_path = Some(PathBuf::from(ca));
+    }
+    Ok(Arc::new(FtpsBackend::connect(cfg).await?))
 }
 
 async fn backend_from_profile(profile: &RemoteProfile) -> Result<Arc<dyn StorageBackend>> {
@@ -352,9 +376,22 @@ async fn backend_from_profile(profile: &RemoteProfile) -> Result<Arc<dyn Storage
                 account_key,
             })?))
         }
-        Protocol::Ftps => Err(FeryError::Unsupported(
-            "FTPS backend is not implemented yet".into(),
-        )),
+        Protocol::Ftps => {
+            let password = match &profile.auth {
+                AuthRef::EnvVar { var } => std::env::var(var).map_err(|_| {
+                    FeryError::Auth(format!("environment variable '{var}' is not set"))
+                })?,
+                AuthRef::KeychainRef { service, account } => {
+                    KeychainStore::get_secret(service, account)?
+                }
+                other => {
+                    return Err(FeryError::Auth(format!(
+                        "FTPS auth '{other:?}' needs an env var or keychain reference"
+                    )));
+                }
+            };
+            connect_ftps(profile, password).await
+        }
     }
 }
 

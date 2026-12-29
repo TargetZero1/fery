@@ -57,7 +57,8 @@ impl Default for ProfileDraft {
 impl ProfileDraft {
     pub fn cycle_protocol(&mut self) {
         self.protocol = match self.protocol {
-            Protocol::Sftp => Protocol::S3,
+            Protocol::Sftp => Protocol::Ftps,
+            Protocol::Ftps => Protocol::S3,
             Protocol::S3 => Protocol::R2,
             Protocol::R2 => Protocol::Minio,
             Protocol::Minio => Protocol::Gcs,

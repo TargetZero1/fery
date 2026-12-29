@@ -1,0 +1,24 @@
+[package]
+name = "fery-ftps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Pure-Rust explicit/implicit FTPS client powered by suppaftp and rustls (ring) with TLS session reuse."
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+fery-core.workspace = true
+rustls-native-certs.workspace = true
+suppaftp.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+rcgen.workspace = true
+tempfile.workspace = true

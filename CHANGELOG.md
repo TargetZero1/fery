@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Pure-Rust explicit FTPS (`crates/fery-ftps`, CLI, desktop):** Added `FtpsBackend` (`suppaftp 13.1`, `tokio-rustls-ring`, `rustls-native-certs`) enforcing explicit `AUTH TLS` + `PROT P` with no plaintext downgrade, OS root store + optional custom CA PEM bundle (`options.ca_cert`), redacted password `Debug` output, deterministic `ClientSessionMemoryCache` for strict server data-channel TLS session reuse (`vsftpd` `require_ssl_reuse=YES`), `MLSD`/`LIST` parsing, and loopback mock `AUTH TLS` integration tests verifying `HandshakeKind::Resumed`. Wired `Protocol::Ftps` into `fery` CLI, desktop connection/Test Connection flow, and the New Profile modal protocol picker.
+
 ## [0.5.0] - 2026-12-29
 
 ### Added

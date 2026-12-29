@@ -5,6 +5,7 @@ members = [
     "crates/fery-import",
     "crates/fery-cloud",
     "crates/fery-sftp",
+    "crates/fery-ftps",
     "crates/fery-transfer",
     "crates/fery-mcp",
     "apps/cli",
@@ -30,6 +31,7 @@ fery-core = { path = "crates/fery-core" }
 fery-import = { path = "crates/fery-import" }
 fery-cloud = { path = "crates/fery-cloud" }
 fery-sftp = { path = "crates/fery-sftp" }
+fery-ftps = { path = "crates/fery-ftps" }
 fery-transfer = { path = "crates/fery-transfer" }
 fery-mcp = { path = "crates/fery-mcp" }
 
@@ -54,6 +56,8 @@ moka = { version = "0.12", features = ["future"] }
 opendal = { version = "0.60", default-features = false, features = ["services-fs", "services-s3", "services-webdav", "services-gcs", "services-azblob"] }
 russh = { version = "0.65", default-features = false, features = ["ring"] }
 russh-sftp = "4.0"
+suppaftp = { version = "13.1", default-features = false, features = ["tokio-rustls-ring"] }
+rustls-native-certs = "0.8"
 
 # Desktop UI
 gpui = "0.3.0"
@@ -62,6 +66,7 @@ notify = "8.2.2"
 
 # Testing
 tempfile = "3"
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
 
 [profile.release]
 opt-level = "s"
