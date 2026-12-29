@@ -4,8 +4,8 @@ Fery ships incrementally with verified milestones rather than dumping an unteste
 
 ## Phase 0 — Foundation, Engines & CLI (`v0.1.0-alpha`) *(Complete)*
 - [x] Multi-crate Rust 2024 workspace with `unsafe_code = "forbid"`
-- [x] Tracked `Cargo.lock`, `deny.toml`, SHA-pinned cross-platform CI matrix (Windows/macOS/Linux)
-- [x] ADRs documenting storage/SSH stack, UI spike criteria, and concurrency/caching invariants
+- [x] Tracked `Cargo.lock` and `deny.toml` (local checks and releases; GitHub Actions disabled)
+- [x] ADRs documenting storage/SSH stack, UI spike criteria, concurrency/caching, MCP security, and FTPS strategy
 - [x] `fery-core`: models, secret-free `AuthRef`, `FeryUri` parser, `StorageBackend`, atomic writes, `ProfileStore`
 - [x] `fery-import`: SSH config, AWS/R2/MinIO config, and FileZilla XML importers (with dummy golden fixtures)
 - [x] `fery-cloud`: Apache OpenDAL (`fs`, `s3`/R2/B2/MinIO, `webdav`) + `moka` TTL/LRU caching
@@ -32,13 +32,16 @@ Fery ships incrementally with verified milestones rather than dumping an unteste
 ## Phase 4 — Sync Diff, SSH Terminal & More Protocols (`v0.4.0`) *(Complete)*
 - [x] Visual folder-to-bucket delta sync diff (size/mtime/BLAKE3 preview before apply)
 - [x] SSH command runner modal reusing active `russh` session
-- [x] Expand OpenDAL targets (GCS, Azure Blob; FTPS pending)
+- [x] Expand OpenDAL targets (GCS, Azure Blob)
+- [x] Desktop multi-select, batch copy/delete, clickable breadcrumbs, `Ctrl+L` path jump, `F2` inline file rename
+- [x] Persistent Transfer History, New Profile **Test Connection**, bandwidth throttling, and resumable checkpoints
+- [ ] Pure-Rust FTPS (`crates/fery-ftps` via `suppaftp` + `tokio-rustls-ring`, see `docs/adr/005-ftps-and-resumable-transfers.md`)
 
-## Phase 5 — Optional Hardened MCP Server (`v0.5.0`) *(Current)*
-- [ ] Opt-in stdio JSON-RPC MCP server for AI coding agents
-- [ ] Read-only by default, strict bucket/prefix path jail, bounded outputs, secret redaction
+## Phase 5 — Optional Hardened MCP Server (`v0.5.0`) *(Complete on `main`)*
+- [x] Opt-in stdio JSON-RPC MCP server (`crates/fery-mcp`, `fery mcp`) for AI coding agents
+- [x] Read-only by default, strict bucket/prefix path jail, bounded outputs, secret redaction, opt-in `--allow-write`
 
 ## Phase 6 — `v1.0.0` Production Packaging & Benchmarks
 - [x] Packaging manifests & build scripts: Windows NSIS/Portable/Scoop/Winget/Chocolatey, macOS `.dmg` (arm64 + x64) + Homebrew Cask, Linux `.deb`/AppImage + AUR + Flatpak
 - [x] Live Windows `v0.3.0` release hashes published to Scoop/Winget/Chocolatey manifests
-- [x] Reproducible benchmark script (`docs/bench.ps1`) and real release timings
+- [x] Reproducible benchmark script (`docs/bench.ps1` with JSON export + MCP round-trip) and launch drafts (`docs/LAUNCH.md`)

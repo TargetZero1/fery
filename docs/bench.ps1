@@ -1,13 +1,14 @@
 param(
-    [string]$Bin = ""
+    [string]$Bin = "",
+    [string]$OutJson = ""
 )
 
 $ErrorActionPreference = "Stop"
 
 if (-not $Bin) {
     $candidates = @(
-        (Join-Path $PSScriptRoot "..\release\v0.3.0\fery-cli.exe"),
-        (Join-Path $PSScriptRoot "..\target\release\fery.exe")
+        (Join-Path $PSScriptRoot "..\target\release\fery.exe"),
+        (Join-Path $PSScriptRoot "..\release\v0.3.0\fery-cli.exe")
     )
     foreach ($c in $candidates) {
         if (Test-Path $c) { $Bin = (Resolve-Path $c).Path; break }
@@ -60,6 +61,11 @@ try {
         }
     }
 
+    function Invoke-McpRoundTrip {
+        $payload = '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"protocolVersion":"2026-07-28"}}}'
+        $payload | & $Bin mcp --root $srcTree | Out-Null
+    }
+
     $sshFix = Join-Path $repoRoot "fixtures\importers\ssh_config"
     $awsFix = Join-Path $repoRoot "fixtures\importers\aws_config"
     $fzFix  = Join-Path $repoRoot "fixtures\importers\filezilla_sitemanager.xml"
@@ -77,21 +83,43 @@ try {
         (Measure-Median "List 50-file directory" {
             & $Bin ls $srcTree
         })
+        (Measure-Median "MCP tools/list (stateless 2026-07-28)" {
+            Invoke-McpRoundTrip
+        })
         (Measure-Median "Sync diff 50 vs 10 files (BLAKE3)" {
             & $Bin sync $srcTree $syncTree --verify
         })
         (Measure-Median "Copy 50x64 KiB parallel=8 (BLAKE3)" {
             & $Bin cp $srcTree $dstTree --parallel 8 --verify
         })
+        (Measure-Median "Bench 200x64 KiB parallel=1 (BLAKE3)" {
+            & $Bin bench --files 200 --size-kb 64 --parallel 1
+        })
         (Measure-Median "Bench 200x64 KiB parallel=8 (BLAKE3)" {
             & $Bin bench --files 200 --size-kb 64 --parallel 8
         })
     )
 
+    $binName = [System.IO.Path]::GetFileName($Bin)
+    $binSizeMb = [math]::Round((Get-Item $Bin).Length / 1MB, 2)
     Write-Output "Fery CLI Benchmark (median of 3 runs, Windows x64 --release)"
-    Write-Output "Binary: $Bin ($([math]::Round((Get-Item $Bin).Length / 1MB, 2)) MB)"
+    Write-Output "Binary: $binName ($binSizeMb MB)"
     Write-Output ""
     $results | Format-Table -AutoSize
+
+    if ($OutJson) {
+        $doc = [ordered]@{
+            timestamp_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            binary        = $binName
+            binary_mb     = $binSizeMb
+            platform      = "windows-x64"
+            runs          = 3
+            results       = $results
+        }
+        $json = $doc | ConvertTo-Json -Depth 4
+        [System.IO.File]::WriteAllText($OutJson, $json + "`n", (New-Object System.Text.UTF8Encoding($false)))
+        Write-Output "Wrote benchmark JSON to $OutJson"
+    }
 }
 finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

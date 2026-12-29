@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Hardened opt-in MCP server (`fery-mcp`, `fery mcp`):** Added dual-era (`2025-11-25` legacy + `2026-07-28` stateless) stdio JSON-RPC 2.0 server with read-only defaults, segment-boundary + symlink/dangling-symlink `PathJail`, pure-Rust secret redaction, bounded framing (`1 MiB` line, `256 KiB`–`1 MiB` read, `500`–`5000` list/diff, `64 MiB` copy), opt-in `--allow-write` tools (`fery_mkdir`, `fery_copy`, `fery_sync_apply` with `delete_extra` always false), `stderr` tracing isolation, end-to-end stdio subprocess tests, and setup docs (`docs/MCP.md`).
+- **Desktop multi-select and batch operations (`apps/desktop`):** Added `Ctrl+Click` / `Cmd+Click` toggle, `Shift+Click` and `Shift+Up`/`Shift+Down` range selection with pinned anchor, `Ctrl+A` select all, `Escape` collapse, batch cross-pane drag-and-drop and copy, clickable header selection count pill (`N selected · size`), dynamic `Copy (N)` label, and batch delete confirmation summary with preview list and overflow count.
+- **Keyboard-first navigation, breadcrumbs, and inline rename (`apps/desktop`):** Added clickable breadcrumb segments in pane headers, inline `Ctrl+L` path jump address bar, `Enter` opening Quick Look on files (folders navigate), and backend-agnostic `F2` inline file rename (copy + delete with `64 MiB` cap and no-overwrite check).
+- **Bandwidth throttling and resumable checkpoints (`fery-transfer`):** Added shared async token-bucket `BandwidthLimiter` (`max_bytes_per_sec`) and atomic `TransferCheckpoint` (`checkpoint_path`) supporting crash-safe resume and automatic cleanup on completion.
+- **Persistent Transfer History and New Profile Test Connection (`apps/desktop`):** Added atomic `<config_dir>/history.toml` storage (capped at 50 entries, no secrets) with a `History (N)` toggle and `Clear History` in the Transfers drawer, plus an inline-secret **Test Connection** button (10s timeout) in the New Connection Profile modal.
+- **ADRs & launch docs (`docs/`):** Added `docs/adr/004-mcp-server-security.md`, `docs/adr/005-ftps-and-resumable-transfers.md`, `docs/LAUNCH.md`, and expanded `docs/bench.ps1` with stateless MCP round-trip, `parallel=1` vs `parallel=8` scaling, and `-OutJson` export.
+
+### Changed
+- Removed `.github/workflows/*` files; builds, checks, and releases run locally.
+- Demo importer screenshot uses synthetic profiles only (no local config names).
+- Updated `README.md` with current live benchmark numbers, honest limitations, comparison matrix, and `fery mcp` quick start.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added

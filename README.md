@@ -71,11 +71,29 @@ Profiles save only `AuthRef` handles (SSH key paths, agent, AWS profile names, e
 FileZilla still ships ad-bundled Windows installers and paywalls S3 behind Pro. Cyberduck drags a JVM around and takes hundreds of megabytes of RAM at idle. WinSCP is Windows-only, and Transmit is macOS-only.
 
 **Fery** is a clean, MIT-licensed alternative written in pure safe Rust:
-- **Dual-pane studio (`fery-desktop`):** Side-by-side browsing with `uniform_list` virtualization, drag-and-drop queue with pause/resume/cancel/retry, sortable columns, live filter (`/` or `Ctrl+F`), Dark/Light themes, Command Palette (`Ctrl+K`), Settings (`Ctrl+,`), and confirm-before-delete.
-- **Visual delta sync diff (`Ctrl+D`):** Compare folder-to-bucket trees (`+upload`, `~update`, `=skip`, `-delete`), optionally BLAKE3-verified, then apply in parallel.
-- **Quick Look preview (`Space`) & Edit-on-Save (`Ctrl+E`):** Preview text/code/logs or binary hex headers up to 256 KiB; edit remote files in your default app with atomic temp staging and auto-upload on save.
+- **Dual-pane studio (`fery-desktop`):** Side-by-side browsing with `uniform_list` virtualization, multi-select (`Ctrl+Click`, `Shift+Click`, `Ctrl+A`), batch drag/copy/delete with confirmation summaries, clickable breadcrumbs, `Ctrl+L` path jump, `F2` inline file rename, persistent Transfer History, drag-and-drop queue with pause/resume/cancel/retry, sortable columns, live filter (`/` or `Ctrl+F`), Dark/Light themes, Command Palette (`Ctrl+K`), Settings (`Ctrl+,`), and **Test Connection** in the New Profile modal.
+- **Visual delta sync diff (`Ctrl+D`):** Compare folder-to-bucket trees (`+upload`, `~update`, `=skip`, `-delete`), optionally BLAKE3-verified, then apply in parallel with optional rate limiting and resumable checkpoints in `fery-transfer`.
+- **Quick Look preview (`Space` / `Enter`) & Edit-on-Save (`Ctrl+E`):** Preview text/code/logs or binary hex headers up to 256 KiB; edit remote files in your default app with atomic temp staging and auto-upload on save.
 - **SSH command runner (`Ctrl+Shift+T`):** Reuse the active `russh` session to run one-shot shell commands with bounded output capture.
+- **Hardened opt-in MCP server (`fery mcp`):** Dual-era (`2025-11-25` and stateless `2026-07-28`) stdio JSON-RPC server that stays read-only by default with path jailing, secret redaction, and bounded outputs. See [`docs/MCP.md`](docs/MCP.md).
 - **1-click onboarding importer (`Ctrl+I`):** Dry-run-first import from `~/.ssh/config`, `~/.aws/{config,credentials}` (including R2 & MinIO endpoints), and FileZilla `sitemanager.xml`.
+
+### How Fery compares
+
+| Client | License / Price | Platforms | Cloud storage (S3/R2/GCS/Azure) | Stack |
+| :--- | :--- | :--- | :--- | :--- |
+| **Fery** | MIT (free, zero ads) | Windows (live); macOS/Linux build scripts | Built-in | Pure Rust + GPUI |
+| FileZilla / Pro | GPL (ad-bundled installer) / ~EUR 12.99/yr Pro | Win / macOS / Linux | Pro only | C++ / wxWidgets |
+| Cyberduck | GPL / donationware (~$10 key) | Win / macOS | Built-in | Java / JVM (~300 MB–1 GB+ RAM) |
+| WinSCP | GPL (free) | Windows only | Limited / plugins | C++ (native Win32) |
+| Transmit | Paid (~$45+) | macOS only | Built-in | Cocoa / Swift |
+
+### Current limitations
+
+- **FTPS (`AUTH TLS`)** is not wired yet (design documented in [`docs/adr/005-ftps-and-resumable-transfers.md`](docs/adr/005-ftps-and-resumable-transfers.md)).
+- **Prebuilt binaries** currently cover Windows x64; macOS and Linux users build from source with the scripts in `scripts/`.
+- **Folder rename (`F2`)** is not supported yet (single regular files rename safely via copy + delete up to `64 MiB`).
+- **Native Windows titlebar** follows the OS Light/Dark mode (GPUI `0.3.0` does not expose a safe public override under `unsafe_code = "forbid"`).
 
 ---
 
@@ -104,21 +122,25 @@ Every screenshot is captured straight from the compiled **Fery** GPUI desktop bi
 
 ## Speed and footprint
 
-Measured end-to-end (full process spawn + disk I/O, median of 3 runs) on Windows 11 x64 (`--release`) via [`docs/bench.ps1`](docs/bench.ps1):
+Measured end-to-end (full process spawn + disk I/O, median of 3 runs) on Windows x64 (`--release`, `fery.exe` **7.87 MB**) via [`docs/bench.ps1`](docs/bench.ps1) (raw output in [`docs/bench_results.json`](docs/bench_results.json)):
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/TargetZero1/fery/main/docs/speed.gif" alt="Animated Fery CLI benchmark chart" width="100%">
 </p>
 
-| Operation | Median (ms) |
-| :--- | :---: |
-| Import AWS/R2 config (dry-run) | **17.3 ms** |
-| Import FileZilla XML (strip passwords) | **17.3 ms** |
-| List 50-file directory | **18.5 ms** |
-| Import SSH config (dry-run) | **19.0 ms** |
-| Sync diff 50 vs 10 files (BLAKE3) | **52.0 ms** |
-| Copy 50×64 KiB parallel=8 (BLAKE3) | **179.1 ms** |
-| Bench 200×64 KiB parallel=8 (BLAKE3) | **837.6 ms** |
+| Operation | Median (ms) | Runs (ms) |
+| :--- | :---: | :---: |
+| Import AWS/R2 config (dry-run) | **18.8 ms** | 20.0, 18.8, 16.5 |
+| List 50-file directory | **20.0 ms** | 20.4, 19.4, 20.0 |
+| MCP `tools/list` (stateless `2026-07-28`) | **22.1 ms** | 23.7, 22.1, 21.6 |
+| Sync diff 50 vs 10 files (BLAKE3) | **38.2 ms** | 37.4, 38.2, 38.5 |
+| Import SSH config (dry-run) | **44.7 ms** | 15.1, 45.2, 44.7 |
+| Import FileZilla XML (strip passwords) | **45.9 ms** | 20.8, 45.9, 62.8 |
+| Copy 50×64 KiB `parallel=8` (BLAKE3) | **316.7 ms** | 313.8, 331.9, 316.7 |
+| Bench 200×64 KiB `parallel=1` (BLAKE3) | **3,601.0 ms** | 3607.4, 3582.1, 3601.0 |
+| Bench 200×64 KiB `parallel=8` (BLAKE3) | **1,337.7 ms** | 1337.7, 1512.4, 1295.3 |
+
+On this single local disk test, `parallel=8` cuts the 200×64 KiB BLAKE3-verified transfer time by **2.69×** compared to `parallel=1`. Remote SFTP/S3 latency benefits even more from overlapping requests.
 
 ### UI framework spike (Phase 1 — 100,000 × 2 entries)
 
@@ -174,7 +196,7 @@ fery mcp --profile r2-assets --prefix public
 - **`unsafe_code = "forbid"`** across all 8 workspace crates.
 - **No plaintext secrets saved to disk:** Profiles store only `AuthRef` handles; passwords live in the OS keychain (`windows-native`, `apple-native`, `linux-native-sync-persistent` + `crypto-rust`).
 - **Atomic writes & traversal defense:** Local writes stage to a sibling temp file and rename atomically; relative paths are rejected on `..`, NUL bytes, or root escapes.
-- **Supply chain:** Tracked `Cargo.lock`, `deny.toml`, SHA-pinned Actions, and `SHA256SUMS.txt` on every release.
+- **Supply chain:** Tracked `Cargo.lock`, `deny.toml`, and `SHA256SUMS.txt` on every release.
 
 See [`SECURITY.md`](SECURITY.md) for disclosure instructions and [`CONTRIBUTING.md`](CONTRIBUTING.md) for engineering standards.
 
