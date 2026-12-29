@@ -23,8 +23,8 @@ pub fn render_modal(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
         ActiveModal::NewFolder { pane, draft } => {
             render_new_folder(*pane, draft.clone(), p, cx).into_any_element()
         }
-        ActiveModal::ConfirmDelete { pane, path, name } => {
-            render_confirm_delete(*pane, path.clone(), name.clone(), p, cx).into_any_element()
+        ActiveModal::ConfirmDelete { pane, targets } => {
+            render_confirm_delete(*pane, targets.clone(), p, cx).into_any_element()
         }
     };
 
@@ -314,11 +314,16 @@ fn render_new_folder(
 
 fn render_confirm_delete(
     pane: usize,
-    path: String,
-    name: String,
+    targets: Vec<crate::selection::DeleteTarget>,
     p: Palette,
     cx: &mut Context<FeryApp>,
 ) -> impl IntoElement {
+    let summary = crate::selection::summarize_delete(&targets);
+    let btn_label = if targets.len() == 1 {
+        "Delete".to_string()
+    } else {
+        format!("Delete {} Items", targets.len())
+    };
     div()
         .flex()
         .flex_col()
@@ -329,9 +334,36 @@ fn render_confirm_delete(
                 .flex()
                 .flex_col()
                 .gap_3()
-                .child(div().text_xs().text_color(p.text).child(format!(
-                    "Permanently remove '{name}'? This cannot be undone."
-                )))
+                .child(div().text_xs().text_color(p.text).child(summary.headline))
+                .when(targets.len() > 1, |this| {
+                    this.child(
+                        div()
+                            .px_3()
+                            .py_2()
+                            .rounded_md()
+                            .bg(p.surface)
+                            .border_1()
+                            .border_color(p.border)
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .children(summary.preview_names.into_iter().map(|n| {
+                                div()
+                                    .font_family(mono_font())
+                                    .text_size(px(11.0))
+                                    .text_color(p.text_secondary)
+                                    .child(n)
+                            }))
+                            .when(summary.overflow_count > 0, |this| {
+                                this.child(
+                                    div()
+                                        .text_size(px(11.0))
+                                        .text_color(p.text_muted)
+                                        .child(format!("...and {} more", summary.overflow_count)),
+                                )
+                            }),
+                    )
+                })
                 .child(
                     div()
                         .flex()
@@ -358,10 +390,10 @@ fn render_confirm_delete(
                                 .text_color(gpui::white())
                                 .cursor_pointer()
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.execute_delete(pane, path.clone(), cx);
+                                    this.execute_delete_batch(pane, targets.clone(), cx);
                                 }))
                                 .child(icon("icons/trash.svg", 13.0, gpui::white()))
-                                .child("Delete"),
+                                .child(btn_label),
                         ),
                 ),
         )

@@ -15,12 +15,37 @@ impl FeryApp {
         dst_pane: usize,
         cx: &mut Context<Self>,
     ) {
-        let Some(entry) = self.panes[src_pane].selected_entry() else {
+        let items: Vec<(String, String)> = self.panes[src_pane]
+            .selected_entries()
+            .into_iter()
+            .map(|e| (e.path.clone(), e.name.clone()))
+            .collect();
+        self.enqueue_copy_batch(src_pane, dst_pane, items, cx);
+    }
+
+    pub fn enqueue_copy_batch(
+        &mut self,
+        src_pane: usize,
+        dst_pane: usize,
+        items: Vec<(String, String)>,
+        cx: &mut Context<Self>,
+    ) {
+        if items.is_empty() {
             return;
-        };
-        let path = entry.path.clone();
-        let name = entry.name.clone();
-        self.enqueue_copy(src_pane, dst_pane, path, name, cx);
+        }
+        if self.panes[src_pane].backend.is_none() || self.panes[dst_pane].backend.is_none() {
+            self.status_banner = "Connect both panes before transferring".to_string();
+            cx.notify();
+            return;
+        }
+        let count = items.len();
+        for (path, name) in items {
+            self.enqueue_copy(src_pane, dst_pane, path, name, cx);
+        }
+        if count > 1 {
+            self.status_banner = format!("Queued {count} items for transfer");
+            cx.notify();
+        }
     }
 
     pub fn enqueue_copy(
@@ -312,38 +337,60 @@ impl FeryApp {
     }
 
     pub fn request_delete_selected(&mut self, pane: usize, cx: &mut Context<Self>) {
-        let Some(entry) = self.panes[pane].selected_entry() else {
+        let targets: Vec<crate::selection::DeleteTarget> = self.panes[pane]
+            .selected_entries()
+            .into_iter()
+            .map(|e| crate::selection::DeleteTarget {
+                path: e.path.clone(),
+                name: e.name.clone(),
+                is_dir: e.is_dir(),
+                size: e.size,
+            })
+            .collect();
+        if targets.is_empty() {
             return;
-        };
-        let path = entry.path.clone();
-        let name = entry.name.clone();
+        }
         if self.settings.confirm_delete {
-            self.modal = ActiveModal::ConfirmDelete { pane, path, name };
+            self.modal = ActiveModal::ConfirmDelete { pane, targets };
             cx.notify();
         } else {
-            self.execute_delete(pane, path, cx);
+            self.execute_delete_batch(pane, targets, cx);
         }
     }
 
-    pub fn execute_delete(&mut self, pane: usize, path: String, cx: &mut Context<Self>) {
+    pub fn execute_delete_batch(
+        &mut self,
+        pane: usize,
+        targets: Vec<crate::selection::DeleteTarget>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(backend) = self.panes[pane].backend.clone() else {
             return;
         };
         self.modal = ActiveModal::None;
         let (tx, mut rx) = mpsc::channel(1);
         self.bridge.spawn(async move {
-            let _ = tx
-                .send(backend.delete(&path).await.map_err(|e| e.to_string()))
-                .await;
+            let mut deleted = 0usize;
+            let mut first_err: Option<String> = None;
+            for target in targets {
+                match backend.delete(&target.path).await {
+                    Ok(()) => deleted += 1,
+                    Err(e) if first_err.is_none() => first_err = Some(e.to_string()),
+                    Err(_) => {}
+                }
+            }
+            let _ = tx.send((deleted, first_err)).await;
         });
         cx.spawn(async move |this, cx| {
-            if let Some(res) = rx.recv().await {
-                let _ = this.update(cx, |app, cx| match res {
-                    Ok(()) => app.refresh_pane(pane, cx),
-                    Err(e) => {
-                        app.panes[pane].error = Some(e);
-                        cx.notify();
+            if let Some((deleted, first_err)) = rx.recv().await {
+                let _ = this.update(cx, |app, cx| {
+                    if let Some(err) = first_err {
+                        app.panes[pane].error = Some(err.clone());
+                        app.status_banner = format!("Deleted {deleted} item(s); error: {err}");
+                    } else {
+                        app.status_banner = format!("Deleted {deleted} item(s)");
                     }
+                    app.refresh_pane(pane, cx);
                 });
             }
         })

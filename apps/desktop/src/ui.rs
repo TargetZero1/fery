@@ -5,7 +5,7 @@ use gpui::{ClickEvent, ElementId, FontWeight, Hsla, Window, div, prelude::*, px}
 pub fn ghost_btn(
     id: impl Into<ElementId>,
     icon_path: &'static str,
-    label: &'static str,
+    label: impl Into<String>,
     p: Palette,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
 ) -> impl IntoElement {
@@ -25,7 +25,7 @@ pub fn ghost_btn(
         .hover(move |s| s.bg(p.surface_hover).text_color(p.text))
         .on_click(on_click)
         .child(icon(icon_path, 14.0, p.text_secondary))
-        .child(label)
+        .child(label.into())
 }
 
 pub fn danger_ghost_btn(
@@ -188,4 +188,37 @@ pub fn toggle_switch(
                 .bg(gpui::white())
                 .shadow_sm(),
         )
+}
+
+pub fn selection_pill(
+    id: impl Into<ElementId>,
+    count: usize,
+    total_bytes: u64,
+    p: Palette,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
+) -> impl IntoElement {
+    let text = if total_bytes > 0 {
+        format!(
+            "{count} selected · {}",
+            crate::state::format_size(total_bytes, false)
+        )
+    } else {
+        format!("{count} selected")
+    };
+    div()
+        .id(id)
+        .flex_none()
+        .px_2()
+        .py(px(2.0))
+        .rounded_full()
+        .bg(p.accent_soft)
+        .border_1()
+        .border_color(p.accent)
+        .font_family(mono_font())
+        .text_size(px(10.5))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(p.accent_text)
+        .cursor_pointer()
+        .on_click(on_click)
+        .child(text)
 }

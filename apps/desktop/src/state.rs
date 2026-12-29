@@ -1,15 +1,14 @@
 use crate::connect::PaneSource;
 use crate::preview::PreviewData;
 use crate::profile_modal::ProfileDraft;
+pub use crate::selection::DragEntry;
+use crate::selection::{DeleteTarget, SelectionState};
 use crate::ssh_view::SshCmdState;
 use crate::sync_view::SyncDiffState;
 use fery_core::{Entry, StorageBackend};
 use fery_import::ImportResult;
 use fery_transfer::TransferControl;
-use gpui::{
-    Context, Half, Pixels, Point, SharedString, UniformListScrollHandle, Window, div, prelude::*,
-    px, rgb,
-};
+use gpui::UniformListScrollHandle;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Instant;
@@ -44,7 +43,7 @@ pub struct PaneState {
     pub current_path: String,
     pub entries: Vec<Entry>,
     pub visible: Vec<usize>,
-    pub selected: Option<usize>,
+    pub selection: SelectionState,
     pub sort_key: SortKey,
     pub sort_order: SortOrder,
     pub loading: bool,
@@ -60,7 +59,7 @@ impl PaneState {
             current_path: String::new(),
             entries: Vec::new(),
             visible: Vec::new(),
-            selected: None,
+            selection: SelectionState::default(),
             sort_key: SortKey::Name,
             sort_order: SortOrder::Asc,
             loading: false,
@@ -77,17 +76,33 @@ impl PaneState {
             show_hidden,
             filter,
         );
-        self.selected = match (self.selected, self.visible.len()) {
-            (_, 0) => None,
-            (Some(ix), len) => Some(ix.min(len - 1)),
-            (None, _) => Some(0),
-        };
+        self.selection.sync_after_recompute(self.visible.len());
     }
 
     pub fn selected_entry(&self) -> Option<&Entry> {
-        let vis_ix = self.selected?;
+        let vis_ix = self
+            .selection
+            .focus()
+            .or_else(|| self.selection.indices().into_iter().next())?;
         let entry_ix = *self.visible.get(vis_ix)?;
         self.entries.get(entry_ix)
+    }
+
+    pub fn selected_entries(&self) -> Vec<&Entry> {
+        self.selection
+            .indices()
+            .into_iter()
+            .filter_map(|vis_ix| self.visible.get(vis_ix))
+            .filter_map(|&entry_ix| self.entries.get(entry_ix))
+            .collect()
+    }
+
+    pub fn selected_bytes(&self) -> u64 {
+        self.selected_entries()
+            .into_iter()
+            .filter(|e| !e.is_dir())
+            .map(|e| e.size)
+            .sum()
     }
 
     pub fn toggle_sort(&mut self, key: SortKey, show_hidden: bool, filter: &str) {
@@ -278,58 +293,6 @@ impl ThroughputHistory {
 }
 
 #[derive(Clone)]
-pub struct DragEntry {
-    pub source_pane: usize,
-    pub name: SharedString,
-    pub path: String,
-    pub position: Point<Pixels>,
-}
-
-impl DragEntry {
-    pub fn new(source_pane: usize, name: impl Into<SharedString>, path: String) -> Self {
-        Self {
-            source_pane,
-            name: name.into(),
-            path,
-            position: Point::default(),
-        }
-    }
-
-    pub fn at_position(mut self, pos: Point<Pixels>) -> Self {
-        self.position = pos;
-        self
-    }
-}
-
-impl Render for DragEntry {
-    fn render(&mut self, _: &mut Window, _: &mut Context<'_, Self>) -> impl IntoElement {
-        let w = px(200.0);
-        let h = px(32.0);
-        div()
-            .pl(self.position.x - w.half())
-            .pt(self.position.y - h.half())
-            .child(
-                div()
-                    .w(w)
-                    .h(h)
-                    .px_3()
-                    .flex()
-                    .items_center()
-                    .rounded_md()
-                    .bg(rgb(0x1d4ed8))
-                    .border_1()
-                    .border_color(rgb(0x60a5fa))
-                    .text_xs()
-                    .text_color(rgb(0xffffff))
-                    .shadow_md()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .child(format!("Copy {}", self.name)),
-            )
-    }
-}
-
-#[derive(Clone)]
 pub enum ActiveModal {
     None,
     Importer(ImportResult),
@@ -345,8 +308,7 @@ pub enum ActiveModal {
     },
     ConfirmDelete {
         pane: usize,
-        path: String,
-        name: String,
+        targets: Vec<DeleteTarget>,
     },
 }
 

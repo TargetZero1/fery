@@ -155,7 +155,7 @@ impl FeryApp {
                         pane.backend = Some(backend);
                         pane.current_path = if reset_path { String::new() } else { path };
                         pane.entries = entries;
-                        pane.selected = None;
+                        pane.selection.clear();
                         pane.error = None;
                         pane.recompute_visible(app.settings.show_hidden, &app.filter_query);
                         app.status_banner = format!("Loaded {}", pane.source.display_label());

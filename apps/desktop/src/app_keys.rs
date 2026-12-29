@@ -92,6 +92,11 @@ impl FeryApp {
                 self.filter_active = false;
                 self.filter_query.clear();
                 self.recompute_active_filter(cx);
+            } else if matches!(self.modal, ActiveModal::None)
+                && self.panes[self.active_pane].selection.len() > 1
+            {
+                self.panes[self.active_pane].selection.clear_to_focus();
+                cx.notify();
             } else {
                 self.close_modal(cx);
             }
@@ -166,6 +171,12 @@ impl FeryApp {
             return;
         }
 
+        if ctrl && key == "a" && matches!(self.modal, ActiveModal::None) && !self.filter_active {
+            let len = self.panes[self.active_pane].visible.len();
+            self.panes[self.active_pane].selection.select_all(len);
+            cx.notify();
+            return;
+        }
         match key {
             "/" => {
                 self.filter_active = true;
@@ -178,9 +189,10 @@ impl FeryApp {
             }
             "up" => {
                 let p = &mut self.panes[self.active_pane];
-                if let Some(ix) = p.selected {
+                let len = p.visible.len();
+                if let Some(ix) = p.selection.focus() {
                     let next = ix.saturating_sub(1);
-                    p.selected = Some(next);
+                    p.selection.move_focus(next, shift, len);
                     p.scroll.scroll_to_item(next, ScrollStrategy::Nearest);
                     cx.notify();
                 }
@@ -189,8 +201,12 @@ impl FeryApp {
                 let p = &mut self.panes[self.active_pane];
                 let len = p.visible.len();
                 if len > 0 {
-                    let next = p.selected.map(|ix| (ix + 1).min(len - 1)).unwrap_or(0);
-                    p.selected = Some(next);
+                    let next = p
+                        .selection
+                        .focus()
+                        .map(|ix| (ix + 1).min(len - 1))
+                        .unwrap_or(0);
+                    p.selection.move_focus(next, shift, len);
                     p.scroll.scroll_to_item(next, ScrollStrategy::Nearest);
                     cx.notify();
                 }
@@ -204,6 +220,7 @@ impl FeryApp {
                     self.navigate_pane(self.active_pane, dir, cx);
                 }
             }
+            "delete" => self.request_delete_selected(self.active_pane, cx),
             "backspace" => self.go_up(self.active_pane, cx),
             "f5" => self.copy_selected_between(self.active_pane, 1 - self.active_pane, cx),
             "f6" => self.refresh_pane(self.active_pane, cx),

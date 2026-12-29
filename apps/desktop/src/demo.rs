@@ -106,6 +106,11 @@ pub fn seed_demo_workspace(
         if let Ok(entries) = futures_lite_list(&local_dir) {
             app.panes[0].entries = entries;
             app.panes[0].recompute_visible(show_hidden, "");
+            let len = app.panes[0].visible.len();
+            if len >= 4 {
+                app.panes[0].selection.click(2, false, false, len);
+                app.panes[0].selection.click(3, true, false, len);
+            }
         }
         if let Ok(entries) = futures_lite_list(&remote_dir) {
             app.panes[1].entries = entries;
