@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-30
+
 ### Added
 - **Pure-Rust explicit FTPS (`crates/fery-ftps`, CLI, desktop):** Added `FtpsBackend` (`suppaftp 13.1`, `tokio-rustls-ring`, `rustls-native-certs`) enforcing explicit `AUTH TLS` + `PROT P` with no plaintext downgrade, OS root store + optional custom CA PEM bundle (`options.ca_cert`), redacted password `Debug` output, deterministic `ClientSessionMemoryCache` for strict server data-channel TLS session reuse (`vsftpd` `require_ssl_reuse=YES`), `MLSD`/`LIST` parsing, and loopback mock `AUTH TLS` integration tests verifying `HandshakeKind::Resumed`. Wired `Protocol::Ftps` into `fery` CLI, desktop connection/Test Connection flow, and the New Profile modal protocol picker.
 - **Desktop folder rename and transfer throttle/checkpoint controls (`apps/desktop`):** Extended `F2` inline rename to handle bounded directory trees (up to `500` files, `128 MiB`, depth `16`) using copy-and-verify-all-first before deleting sources bottom-up (refusing overwrites and self-descendant targets). Extracted `settings_view.rs` and added aggregate **Bandwidth limit** presets (`Unlimited`, `512 KiB/s`, `2 MiB/s`, `10 MiB/s`, `50 MiB/s`) and **Resumable checkpoints** toggle in Settings, wired directly into `TransferEngine`.

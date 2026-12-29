@@ -1,5 +1,5 @@
 cask "fery" do
-  version "0.5.0"
+  version "0.6.0"
 
   on_arm do
     sha256 "REPLACE_WITH_MACOS_RELEASE_SHA256"
