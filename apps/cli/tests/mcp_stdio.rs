@@ -238,3 +238,63 @@ fn mcp_allow_write_respects_prefix_and_preserves_extra_files() {
         b"keep me"
     );
 }
+
+#[test]
+fn mcp_rejects_unsupported_protocol_version_and_control_paths() {
+    let root = tempdir().expect("tempdir");
+    let aws_key = ["AKIA", "IOSFODNN7EXAMPLE"].concat();
+    let env_file = root.path().join("sample.env");
+    std::fs::write(&env_file, format!("TOKEN={aws_key}\n")).expect("write env");
+
+    let requests = vec![
+        json!({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/list",
+            "params": { "_meta": { "protocolVersion": "1999-01-01" } }
+        }),
+        json!({
+            "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": { "name": "fery_read_text", "arguments": { "path": "a\\b.txt" } }
+        }),
+        json!({
+            "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+            "params": { "name": "fery_read_text", "arguments": { "path": "C:/Windows/win.ini" } }
+        }),
+        json!({
+            "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+            "params": { "name": "fery_read_text", "arguments": { "path": "bad\u{0000}name" } }
+        }),
+        json!({
+            "jsonrpc": "2.0", "id": 5, "method": "tools/call",
+            "params": { "name": "fery_read_text", "arguments": { "path": "sample.env" } }
+        }),
+        json!({
+            "jsonrpc": "2.0", "id": 6, "method": "tools/call",
+            "params": { "name": "fery_read_text", "arguments": { "path": format!("missing-{aws_key}.txt") } }
+        }),
+    ];
+
+    let root_str = root.path().to_str().expect("root str");
+    let (replies, _stderr) = run_mcp(&["--root", root_str, "--no-redact"], &requests);
+    assert_eq!(replies.len(), 6);
+
+    assert_eq!(replies[0]["error"]["code"], -32022);
+    let supported = replies[0]["error"]["data"]["supported"]
+        .as_array()
+        .expect("supported array");
+    assert!(supported.iter().any(|v| v == "2025-11-25"));
+    assert!(supported.iter().any(|v| v == "2026-07-28"));
+
+    for (offset, reply) in replies[1..=3].iter().enumerate() {
+        let (is_err, _) = call_result(reply);
+        assert!(is_err, "expected path rejection for request {}", offset + 2);
+    }
+
+    // --no-redact returns raw file content while tool error text stays redacted.
+    let (e4, p4) = call_result(&replies[4]);
+    assert!(!e4);
+    assert!(p4["text"].as_str().unwrap().contains(&aws_key));
+
+    let (e5, p5) = call_result(&replies[5]);
+    assert!(e5);
+    assert!(!p5.as_str().unwrap().contains(&aws_key));
+}

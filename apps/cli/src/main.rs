@@ -51,6 +51,12 @@ enum Commands {
         parallel: usize,
         #[arg(long)]
         verify: bool,
+        /// Aggregate rate limit in bytes/sec (e.g. 512K, 2M, 1G; bare number = KiB/s)
+        #[arg(long, value_name = "RATE")]
+        bandwidth: Option<String>,
+        /// Atomic JSON checkpoint file for resuming interrupted copies
+        #[arg(long, value_name = "PATH")]
+        checkpoint: Option<PathBuf>,
     },
     /// Diff two directories/buckets and optionally apply delta sync (dry-run by default)
     Sync {
@@ -108,7 +114,19 @@ async fn main() -> ExitCode {
             dst,
             parallel,
             verify,
-        } => fs::cp(&src, &dst, parallel, verify).await,
+            bandwidth,
+            checkpoint,
+        } => {
+            fs::cp(
+                &src,
+                &dst,
+                parallel,
+                verify,
+                bandwidth.as_deref(),
+                checkpoint,
+            )
+            .await
+        }
         Commands::Sync {
             src,
             dst,

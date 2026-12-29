@@ -56,7 +56,66 @@ pub async fn rm(raw: &str) -> Result<()> {
     Ok(())
 }
 
-pub async fn cp(src_raw: &str, dst_raw: &str, parallel: usize, verify: bool) -> Result<()> {
+/// Parse a human-friendly aggregate bandwidth rate in bytes/sec (e.g. `512K`, `2M`, `1G`).
+///
+/// Bare integers default to `KiB/s`, matching `rclone --bwlimit`.
+pub fn parse_bandwidth_limit(raw: &str) -> Result<u64> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(FeryError::InvalidUri {
+            uri: raw.to_string(),
+            reason: "bandwidth limit cannot be empty".into(),
+        });
+    }
+    let digit_end = trimmed
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(trimmed.len());
+    let (digits, suffix) = trimmed.split_at(digit_end);
+    if digits.is_empty() {
+        return Err(FeryError::InvalidUri {
+            uri: raw.to_string(),
+            reason: "bandwidth limit must start with a positive integer (e.g. 512K, 2M, 1G)".into(),
+        });
+    }
+    let value = digits.parse::<u64>().map_err(|_| FeryError::InvalidUri {
+        uri: raw.to_string(),
+        reason: "bandwidth limit number overflows u64".into(),
+    })?;
+    if value == 0 {
+        return Err(FeryError::InvalidUri {
+            uri: raw.to_string(),
+            reason: "bandwidth limit must be greater than zero".into(),
+        });
+    }
+    let mult: u64 = match suffix.trim().to_ascii_lowercase().as_str() {
+        "b" => 1,
+        "" | "k" | "ki" | "kb" | "kib" => 1024,
+        "m" | "mi" | "mb" | "mib" => 1024 * 1024,
+        "g" | "gi" | "gb" | "gib" => 1024 * 1024 * 1024,
+        other => {
+            return Err(FeryError::InvalidUri {
+                uri: raw.to_string(),
+                reason: format!("unsupported bandwidth suffix '{other}' (use B, K, M, or G)"),
+            });
+        }
+    };
+    value
+        .checked_mul(mult)
+        .ok_or_else(|| FeryError::InvalidUri {
+            uri: raw.to_string(),
+            reason: "bandwidth limit overflows bytes/sec range".into(),
+        })
+}
+
+pub async fn cp(
+    src_raw: &str,
+    dst_raw: &str,
+    parallel: usize,
+    verify: bool,
+    bandwidth: Option<&str>,
+    checkpoint: Option<PathBuf>,
+) -> Result<()> {
+    let max_bytes_per_sec = bandwidth.map(parse_bandwidth_limit).transpose()?;
     let (src_backend, src_path) = resolve_backend(src_raw).await?;
     let (dst_backend, dst_path) = resolve_backend(dst_raw).await?;
 
@@ -68,7 +127,8 @@ pub async fn cp(src_raw: &str, dst_raw: &str, parallel: usize, verify: bool) -> 
         TransferOptions {
             concurrency: parallel,
             verify_integrity: verify,
-            ..TransferOptions::default()
+            max_bytes_per_sec,
+            checkpoint_path: checkpoint,
         },
         None,
     )
@@ -393,6 +453,30 @@ pub(super) async fn backend_from_profile(
                 cfg.ca_pem_path = Some(PathBuf::from(ca));
             }
             Ok(Arc::new(FtpsBackend::connect(cfg).await?))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_bandwidth_limit_accepts_valid_units() {
+        assert_eq!(parse_bandwidth_limit("512").unwrap(), 512 * 1024);
+        assert_eq!(parse_bandwidth_limit("512B").unwrap(), 512);
+        assert_eq!(parse_bandwidth_limit("2m").unwrap(), 2 * 1024 * 1024);
+        assert_eq!(parse_bandwidth_limit("2MiB").unwrap(), 2 * 1024 * 1024);
+        assert_eq!(parse_bandwidth_limit("1G").unwrap(), 1024 * 1024 * 1024);
+    }
+
+    #[test]
+    fn parse_bandwidth_limit_rejects_invalid_inputs() {
+        for bad in ["", "   ", "0", "0M", "-5M", "10X", "abc", "999999999999G"] {
+            assert!(
+                parse_bandwidth_limit(bad).is_err(),
+                "expected rejection for {bad:?}"
+            );
         }
     }
 }

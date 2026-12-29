@@ -89,3 +89,15 @@ Options:
   }
 }
 ```
+
+## Troubleshooting
+
+- **`spawn fery ENOENT` on Windows:** Desktop GUI clients (Claude Desktop, Cursor) often do not inherit your shell `PATH`. Replace `"command": "fery"` with the absolute binary path, for example `"C:\\Users\\<you>\\AppData\\Local\\Programs\\Fery\\fery-cli.exe"` or `"C:\\Users\\<you>\\.cargo\\bin\\fery.exe"`.
+- **Unexpanded variables in JSON config:** MCP JSON configs do not expand `%APPDATA%` or `${HOME}` automatically. Use full literal paths for `--root` and `--profiles-path`.
+- **JSON parse errors / connection closed (`-32000`):** Stdio `stdout` must carry only JSON-RPC frames. **Fery** routes all `tracing` logs strictly to `stderr` even when `RUST_LOG=debug` is set. Check `%APPDATA%\Claude\logs\` on Windows (or your client's MCP Output pane) to read server logs.
+- **Quick health probe:** Test the server directly in a shell before debugging client config:
+
+  ```powershell
+  '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"protocolVersion":"2026-07-28"}}}' |
+    fery mcp --root .
+  ```

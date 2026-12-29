@@ -175,9 +175,10 @@ fery import --from all --apply
 # Manage saved profiles
 fery profiles list
 
-# List, copy, and delta-sync directories or saved profiles
+# List, copy, throttle/checkpoint, and delta-sync directories or saved profiles
 fery ls ./dist
 fery cp ./dist profile://r2-assets/releases --parallel 8 --verify
+fery cp ./dist profile://r2-assets/releases --bandwidth 10M --checkpoint ./copy.ckpt.json --verify
 fery sync ./dist profile://r2-assets/releases --verify
 fery sync ./dist profile://r2-assets/releases --apply --delete --verify
 
