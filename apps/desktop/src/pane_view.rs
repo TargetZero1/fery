@@ -1,5 +1,6 @@
 use crate::app::FeryApp;
 use crate::icons::icon;
+use crate::nav::breadcrumb_segments;
 use crate::pane_row::render_pane_row;
 use crate::state::{DragEntry, SortKey, SortOrder};
 use crate::theme::{Palette, mono_font};
@@ -35,7 +36,8 @@ pub fn render_pane(
     };
     let badge = pane.source.protocol_badge();
     let source_label = pane.source.display_label();
-    let current_path = pane.display_path();
+    let path_edit_draft = pane.path_edit.clone();
+    let breadcrumbs = breadcrumb_segments(&pane.current_path);
     let count_text = if pane.loading {
         "Loading...".to_string()
     } else {
@@ -113,15 +115,101 @@ pub fn render_pane(
                                 .whitespace_nowrap()
                                 .child(source_label),
                         )
-                        .child(
+                        .child(if let Some(draft) = path_edit_draft {
                             div()
-                                .font_family(mono_font())
-                                .text_size(px(11.5))
-                                .text_color(p.text_muted)
+                                .id(("path-jump", pane_idx))
+                                .flex_1()
+                                .min_w_0()
+                                .h(px(26.0))
+                                .px_2()
+                                .rounded_md()
+                                .bg(p.canvas)
+                                .border_1()
+                                .border_color(p.accent)
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .font_family(mono_font())
+                                        .text_size(px(11.5))
+                                        .text_color(p.text)
+                                        .overflow_hidden()
+                                        .whitespace_nowrap()
+                                        .child(if draft.is_empty() { "/".into() } else { draft }),
+                                )
+                                .child(kbd_pill("Enter", p))
+                                .into_any_element()
+                        } else {
+                            let seg_count = breadcrumbs.len();
+                            div()
+                                .id(("breadcrumbs", pane_idx))
+                                .flex()
+                                .items_center()
+                                .gap_0p5()
+                                .min_w_0()
                                 .overflow_hidden()
-                                .whitespace_nowrap()
-                                .child(current_path),
-                        ),
+                                .cursor_pointer()
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.open_path_jump(pane_idx, cx);
+                                }))
+                                .children(breadcrumbs.into_iter().enumerate().map(
+                                    |(ix, (label, target))| {
+                                        let is_last = ix + 1 == seg_count;
+                                        div()
+                                            .flex_none()
+                                            .flex()
+                                            .items_center()
+                                            .gap_0p5()
+                                            .when(ix > 1, |this| {
+                                                this.child(
+                                                    div()
+                                                        .text_size(px(11.0))
+                                                        .text_color(p.text_muted)
+                                                        .child("/"),
+                                                )
+                                            })
+                                            .child(
+                                                div()
+                                                    .id((
+                                                        if pane_idx == 0 {
+                                                            "crumb-l"
+                                                        } else {
+                                                            "crumb-r"
+                                                        },
+                                                        ix,
+                                                    ))
+                                                    .px_1()
+                                                    .py(px(1.0))
+                                                    .rounded_sm()
+                                                    .font_family(mono_font())
+                                                    .text_size(px(11.5))
+                                                    .text_color(if is_last {
+                                                        p.text_secondary
+                                                    } else {
+                                                        p.text_muted
+                                                    })
+                                                    .hover(move |s| {
+                                                        s.bg(p.surface_hover).text_color(p.text)
+                                                    })
+                                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                                        cx.stop_propagation();
+                                                        this.active_pane = pane_idx;
+                                                        this.navigate_pane(
+                                                            pane_idx,
+                                                            target.clone(),
+                                                            cx,
+                                                        );
+                                                    }))
+                                                    .child(label),
+                                            )
+                                    },
+                                ))
+                                .into_any_element()
+                        }),
                 )
                 .child(
                     div()

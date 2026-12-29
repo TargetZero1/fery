@@ -191,6 +191,8 @@ fn render_palette(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> impl 
                             PaletteAction::OpenSettings => "icons/settings.svg",
                             PaletteAction::NewFolder => "icons/folder-plus.svg",
                             PaletteAction::ToggleQueue => "icons/layers.svg",
+                            PaletteAction::JumpPath => "icons/folder.svg",
+                            PaletteAction::RenameSelected => "icons/edit.svg",
                         };
                         div()
                             .id(("pal-item", ix))

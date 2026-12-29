@@ -10,6 +10,7 @@ mod edit_on_save;
 mod icons;
 mod importer_view;
 mod modals_view;
+mod nav;
 mod pane_row;
 mod pane_view;
 mod preview;

@@ -456,6 +456,8 @@ impl FeryApp {
                 self.show_queue = !self.show_queue;
                 cx.notify();
             }
+            PaletteAction::JumpPath => self.open_path_jump(self.active_pane, cx),
+            PaletteAction::RenameSelected => self.start_inline_rename(self.active_pane, cx),
         }
     }
 }

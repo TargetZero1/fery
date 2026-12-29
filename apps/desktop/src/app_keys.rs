@@ -171,6 +171,46 @@ impl FeryApp {
             return;
         }
 
+        if let Some(rename) = &mut self.panes[self.active_pane].rename {
+            match key {
+                "escape" => self.panes[self.active_pane].rename = None,
+                "enter" => {
+                    self.commit_inline_rename(self.active_pane, cx);
+                    return;
+                }
+                "backspace" => {
+                    rename.draft.pop();
+                }
+                "space" => rename.draft.push(' '),
+                k if k.len() == 1 && !ctrl => rename.draft.push_str(k),
+                _ => {}
+            }
+            cx.notify();
+            return;
+        }
+
+        if let Some(draft) = &mut self.panes[self.active_pane].path_edit {
+            match key {
+                "escape" => self.panes[self.active_pane].path_edit = None,
+                "enter" => {
+                    self.commit_path_jump(self.active_pane, cx);
+                    return;
+                }
+                "backspace" => {
+                    draft.pop();
+                }
+                "space" => draft.push(' '),
+                k if k.len() == 1 && !ctrl => draft.push_str(k),
+                _ => {}
+            }
+            cx.notify();
+            return;
+        }
+
+        if ctrl && key == "l" && matches!(self.modal, ActiveModal::None) {
+            self.open_path_jump(self.active_pane, cx);
+            return;
+        }
         if ctrl && key == "a" && matches!(self.modal, ActiveModal::None) && !self.filter_active {
             let len = self.panes[self.active_pane].visible.len();
             self.panes[self.active_pane].selection.select_all(len);
@@ -212,14 +252,16 @@ impl FeryApp {
                 }
             }
             "enter" => {
-                let target = self.panes[self.active_pane]
+                let entry_info = self.panes[self.active_pane]
                     .selected_entry()
-                    .filter(|e| e.is_dir())
-                    .map(|e| e.path.clone());
-                if let Some(dir) = target {
-                    self.navigate_pane(self.active_pane, dir, cx);
+                    .map(|e| (e.is_dir(), e.path.clone()));
+                match entry_info {
+                    Some((true, dir)) => self.navigate_pane(self.active_pane, dir, cx),
+                    Some((false, _)) => self.preview_selected(self.active_pane, cx),
+                    None => {}
                 }
             }
+            "f2" => self.start_inline_rename(self.active_pane, cx),
             "delete" => self.request_delete_selected(self.active_pane, cx),
             "backspace" => self.go_up(self.active_pane, cx),
             "f5" => self.copy_selected_between(self.active_pane, 1 - self.active_pane, cx),

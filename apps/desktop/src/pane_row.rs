@@ -35,6 +35,12 @@ pub(crate) fn render_pane_row(
         DragEntry::single(pane_idx, entry.name.clone(), entry.path.clone())
     };
     let entry_path = entry.path.clone();
+    let rename_draft = pane
+        .rename
+        .as_ref()
+        .filter(|r| r.vis_ix == vis_ix && r.old_path == entry.path)
+        .map(|r| r.draft.clone());
+    let is_renaming = rename_draft.is_some();
 
     div()
         .id((list_id, vis_ix))
@@ -63,6 +69,9 @@ pub(crate) fn render_pane_row(
             cx.new(|_| info.clone().at_position(pos))
         })
         .on_click(cx.listener(move |this, ev: &gpui::ClickEvent, _, cx| {
+            if is_renaming {
+                return;
+            }
             let mods = ev.modifiers();
             let ctrl = mods.control || mods.platform;
             let shift = mods.shift;
@@ -87,7 +96,26 @@ pub(crate) fn render_pane_row(
                 .items_center()
                 .gap_2()
                 .child(icon(ic_path, 15.0, ic_color))
-                .child(
+                .child(if let Some(draft) = rename_draft {
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h(px(22.0))
+                        .px_2()
+                        .rounded_sm()
+                        .bg(p.canvas)
+                        .border_1()
+                        .border_color(p.accent)
+                        .flex()
+                        .items_center()
+                        .font_family(mono_font())
+                        .text_size(px(12.0))
+                        .text_color(p.text)
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .child(draft)
+                        .into_any_element()
+                } else {
                     div()
                         .flex_1()
                         .min_w_0()
@@ -100,8 +128,9 @@ pub(crate) fn render_pane_row(
                             FontWeight::NORMAL
                         })
                         .text_color(p.text)
-                        .child(entry.name.clone()),
-                ),
+                        .child(entry.name.clone())
+                        .into_any_element()
+                }),
         )
         .child(
             div()

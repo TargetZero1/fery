@@ -1,4 +1,5 @@
 use crate::connect::PaneSource;
+use crate::nav::RenameState;
 use crate::preview::PreviewData;
 use crate::profile_modal::ProfileDraft;
 pub use crate::selection::DragEntry;
@@ -44,6 +45,8 @@ pub struct PaneState {
     pub entries: Vec<Entry>,
     pub visible: Vec<usize>,
     pub selection: SelectionState,
+    pub path_edit: Option<String>,
+    pub rename: Option<RenameState>,
     pub sort_key: SortKey,
     pub sort_order: SortOrder,
     pub loading: bool,
@@ -60,6 +63,8 @@ impl PaneState {
             entries: Vec::new(),
             visible: Vec::new(),
             selection: SelectionState::default(),
+            path_edit: None,
+            rename: None,
             sort_key: SortKey::Name,
             sort_order: SortOrder::Asc,
             loading: false,
@@ -326,6 +331,8 @@ pub enum PaletteAction {
     OpenSettings,
     NewFolder,
     ToggleQueue,
+    JumpPath,
+    RenameSelected,
 }
 
 pub fn palette_items() -> &'static [(&'static str, &'static str, PaletteAction)] {
@@ -382,6 +389,12 @@ pub fn palette_items() -> &'static [(&'static str, &'static str, PaletteAction)]
             "Ctrl+J",
             PaletteAction::ToggleQueue,
         ),
+        (
+            "Jump to path in active pane",
+            "Ctrl+L",
+            PaletteAction::JumpPath,
+        ),
+        ("Rename selected file", "F2", PaletteAction::RenameSelected),
     ]
 }
 
