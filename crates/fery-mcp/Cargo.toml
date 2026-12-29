@@ -1,0 +1,24 @@
+[package]
+name = "fery-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Hardened opt-in stdio MCP server with path jailing, secret redaction, and read-only defaults."
+
+[lints]
+workspace = true
+
+[dependencies]
+fery-core.workspace = true
+fery-transfer.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+bytes.workspace = true
+fery-cloud.workspace = true
+tempfile.workspace = true

@@ -6,6 +6,7 @@ members = [
     "crates/fery-cloud",
     "crates/fery-sftp",
     "crates/fery-transfer",
+    "crates/fery-mcp",
     "apps/cli",
     "apps/desktop",
 ]
@@ -32,11 +33,12 @@ fery-sftp = { path = "crates/fery-sftp" }
 fery-transfer = { path = "crates/fery-transfer" }
 
 # Async & core utilities
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "io-util", "sync", "time", "net"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "io-std", "io-util", "sync", "time", "net"] }
 async-trait = "0.1"
 futures = "0.3"
 bytes = "1"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 toml = "0.8"
 thiserror = "2"
 tracing = "0.1"

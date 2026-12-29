@@ -1829,6 +1829,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "fery-mcp"
+version = "0.3.0"
+dependencies = [
+ "bytes",
+ "fery-cloud",
+ "fery-core",
+ "fery-transfer",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
 name = "fery-sftp"
 version = "0.3.0"
 dependencies = [
