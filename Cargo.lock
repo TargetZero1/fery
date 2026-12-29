@@ -1867,6 +1867,8 @@ dependencies = [
  "fery-cloud",
  "fery-core",
  "futures",
+ "serde",
+ "serde_json",
  "tempfile",
  "tokio",
 ]

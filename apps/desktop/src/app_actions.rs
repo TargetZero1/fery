@@ -144,6 +144,7 @@ impl FeryApp {
                 TransferOptions {
                     concurrency,
                     verify_integrity: verify,
+                    ..TransferOptions::default()
                 },
                 Some(prog_tx),
                 Some(control),

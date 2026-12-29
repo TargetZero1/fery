@@ -1,26 +1,31 @@
 //! Semaphore-bounded parallel transfer planner and executor.
 
+use crate::checkpoint::TransferCheckpoint;
 use crate::control::TransferControl;
 use crate::hash::blake3_hex;
+use crate::throttle::BandwidthLimiter;
 use fery_core::{
     FeryError, Result, StorageBackend, TransferProgress, TransferSummary, sanitize_rel_path,
 };
 use futures::stream::{FuturesUnordered, StreamExt};
 use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
-use tokio::sync::{Semaphore, mpsc};
+use tokio::sync::{Mutex, Semaphore, mpsc};
 
 /// Minimum and maximum permitted concurrent transfer tasks (ADR 003 FD guardrail).
 pub const MIN_CONCURRENCY: usize = 1;
 pub const MAX_CONCURRENCY: usize = 64;
 
-/// Controls concurrency and integrity verification for a transfer batch.
+/// Controls concurrency, integrity verification, throttling, and resume checkpoints.
 #[derive(Debug, Clone)]
 pub struct TransferOptions {
     pub concurrency: usize,
     pub verify_integrity: bool,
+    pub max_bytes_per_sec: Option<u64>,
+    pub checkpoint_path: Option<PathBuf>,
 }
 
 impl Default for TransferOptions {
@@ -28,6 +33,8 @@ impl Default for TransferOptions {
         Self {
             concurrency: 8,
             verify_integrity: false,
+            max_bytes_per_sec: None,
+            checkpoint_path: None,
         }
     }
 }
@@ -77,12 +84,42 @@ impl TransferEngine {
         let files_total = plan.len() as u64;
         let bytes_total: u64 = plan.iter().map(|f| f.size).sum();
 
+        let norm_src = src_root.trim().trim_matches('/').replace('\\', "/");
+        let norm_dst = dst_root.trim().trim_matches('/').replace('\\', "/");
+        let checkpoint = match &opts.checkpoint_path {
+            Some(path) => Some(Arc::new(Mutex::new((
+                path.clone(),
+                TransferCheckpoint::load_or_new(path, &norm_src, &norm_dst)?,
+            )))),
+            None => None,
+        };
+        let limiter = BandwidthLimiter::from_option(opts.max_bytes_per_sec).map(Arc::new);
+
         let semaphore = Arc::new(Semaphore::new(opts.clamped_concurrency()));
         let files_done = Arc::new(AtomicU64::new(0));
         let bytes_done = Arc::new(AtomicU64::new(0));
         let mut tasks = FuturesUnordered::new();
 
         for item in plan {
+            if let Some(cp) = &checkpoint
+                && cp.lock().await.1.is_completed(&item.dst_path, item.size)
+            {
+                let done_f = files_done.fetch_add(1, Ordering::Relaxed) + 1;
+                let done_b = bytes_done.fetch_add(item.size, Ordering::Relaxed) + item.size;
+                if let Some(sender) = &progress_tx {
+                    let _ = sender
+                        .send(TransferProgress {
+                            files_total,
+                            files_done: done_f,
+                            bytes_total,
+                            bytes_done: done_b,
+                            current_path: item.dst_path,
+                        })
+                        .await;
+                }
+                continue;
+            }
+
             let src = Arc::clone(&src);
             let dst = Arc::clone(&dst);
             let sem = Arc::clone(&semaphore);
@@ -90,6 +127,8 @@ impl TransferEngine {
             let bytes_done = Arc::clone(&bytes_done);
             let tx = progress_tx.clone();
             let ctrl = control.clone();
+            let cp = checkpoint.clone();
+            let lim = limiter.clone();
             let verify = opts.verify_integrity;
 
             tasks.push(tokio::spawn(async move {
@@ -106,6 +145,9 @@ impl TransferEngine {
                 }
                 let payload = src.read_bytes(&item.src_path).await?;
                 let payload_len = payload.len() as u64;
+                if let Some(limiter) = &lim {
+                    limiter.acquire(payload_len, ctrl.as_ref()).await?;
+                }
                 let expected_hash = verify.then(|| blake3_hex(&payload));
 
                 if let Some(c) = &ctrl {
@@ -113,16 +155,23 @@ impl TransferEngine {
                 }
                 dst.write_bytes(&item.dst_path, payload).await?;
 
-                if let Some(expected) = expected_hash {
+                if let Some(expected) = &expected_hash {
                     let read_back = dst.read_bytes(&item.dst_path).await?;
                     let actual = blake3_hex(&read_back);
-                    if actual != expected {
+                    if actual != *expected {
                         return Err(FeryError::IntegrityMismatch {
                             path: item.dst_path,
-                            expected,
+                            expected: expected.clone(),
                             actual,
                         });
                     }
+                }
+
+                if let Some(cp_mutex) = &cp {
+                    let mut guard = cp_mutex.lock().await;
+                    let (cp_path, state) = &mut *guard;
+                    state.mark_completed(item.dst_path.clone(), payload_len, expected_hash);
+                    state.save(cp_path)?;
                 }
 
                 let done_f = files_done.fetch_add(1, Ordering::Relaxed) + 1;
@@ -152,6 +201,10 @@ impl TransferEngine {
             let len = joined
                 .map_err(|e| FeryError::backend("transfer", format!("task join failed: {e}")))??;
             transferred_bytes += len;
+        }
+
+        if let Some(cp_path) = &opts.checkpoint_path {
+            TransferCheckpoint::remove_if_exists(cp_path)?;
         }
 
         Ok(TransferSummary {

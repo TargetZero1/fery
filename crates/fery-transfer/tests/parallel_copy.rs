@@ -30,6 +30,7 @@ async fn parallel_copy_transfers_50_nested_files_with_blake3_verification() {
         TransferOptions {
             concurrency: 8,
             verify_integrity: true,
+            ..TransferOptions::default()
         },
         Some(tx),
     )
@@ -109,6 +110,7 @@ async fn paused_transfer_resumes_and_verifies() {
         TransferOptions {
             concurrency: 2,
             verify_integrity: true,
+            ..TransferOptions::default()
         },
         None,
         Some(ctrl),

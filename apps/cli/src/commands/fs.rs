@@ -67,6 +67,7 @@ pub async fn cp(src_raw: &str, dst_raw: &str, parallel: usize, verify: bool) -> 
         TransferOptions {
             concurrency: parallel,
             verify_integrity: verify,
+            ..TransferOptions::default()
         },
         None,
     )

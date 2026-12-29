@@ -27,6 +27,7 @@ pub async fn run(files: usize, size_kb: usize, parallel: usize) -> Result<()> {
         TransferOptions {
             concurrency: parallel,
             verify_integrity: true,
+            ..TransferOptions::default()
         },
         None,
     )
