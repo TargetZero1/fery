@@ -6,6 +6,7 @@ pub mod redact;
 pub mod server;
 pub mod tools;
 pub mod transport;
+mod write_tools;
 
 pub use jail::{JailError, PathJail};
 pub use redact::redact_secrets;

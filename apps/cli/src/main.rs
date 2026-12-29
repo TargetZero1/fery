@@ -3,7 +3,7 @@
 mod commands;
 
 use clap::{Parser, Subcommand};
-use commands::{bench, fs, import, profiles};
+use commands::{bench, fs, import, mcp, profiles};
 use fery_core::Result;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -74,16 +74,28 @@ enum Commands {
         #[arg(long, default_value_t = 8)]
         parallel: usize,
     },
+    /// Run a hardened opt-in stdio MCP server jailed to a profile or local root
+    Mcp(mcp::McpArgs),
 }
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
-        .with_target(false)
-        .init();
-
     let cli = Cli::parse();
+    let is_mcp = matches!(cli.command, Commands::Mcp(_));
+    if is_mcp {
+        tracing_subscriber::fmt()
+            .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+            .with_target(false)
+            .with_ansi(false)
+            .with_writer(std::io::stderr)
+            .init();
+    } else {
+        tracing_subscriber::fmt()
+            .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+            .with_target(false)
+            .init();
+    }
+
     let result: Result<()> = match cli.command {
         Commands::Import { from, path, apply } => import::run(from, path.as_deref(), apply),
         Commands::Profiles { action } => profiles::run(action),
@@ -110,6 +122,7 @@ async fn main() -> ExitCode {
             size_kb,
             parallel,
         } => bench::run(files, size_kb, parallel).await,
+        Commands::Mcp(args) => mcp::run(args).await,
     };
 
     match result {

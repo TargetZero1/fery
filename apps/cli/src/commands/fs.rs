@@ -200,7 +200,9 @@ async fn resolve_backend(raw: &str) -> Result<(Arc<dyn StorageBackend>, String)>
     }
 }
 
-async fn backend_from_profile(profile: &RemoteProfile) -> Result<Arc<dyn StorageBackend>> {
+pub(super) async fn backend_from_profile(
+    profile: &RemoteProfile,
+) -> Result<Arc<dyn StorageBackend>> {
     match profile.protocol {
         Protocol::Local => {
             let root = profile.root.as_deref().unwrap_or(".");

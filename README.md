@@ -162,13 +162,16 @@ fery sync ./dist profile://r2-assets/releases --apply --delete --verify
 
 # Self-contained BLAKE3-verified parallel transfer benchmark
 fery bench --files 200 --size-kb 64 --parallel 8
+
+# Opt-in hardened stdio MCP server (read-only by default; see docs/MCP.md)
+fery mcp --profile r2-assets --prefix public
 ```
 
 ---
 
 ## Security and trust
 
-- **`unsafe_code = "forbid"`** across all 7 workspace crates.
+- **`unsafe_code = "forbid"`** across all 8 workspace crates.
 - **No plaintext secrets saved to disk:** Profiles store only `AuthRef` handles; passwords live in the OS keychain (`windows-native`, `apple-native`, `linux-native-sync-persistent` + `crypto-rust`).
 - **Atomic writes & traversal defense:** Local writes stage to a sibling temp file and rename atomically; relative paths are rejected on `..`, NUL bytes, or root escapes.
 - **Supply chain:** Tracked `Cargo.lock`, `deny.toml`, SHA-pinned Actions, and `SHA256SUMS.txt` on every release.

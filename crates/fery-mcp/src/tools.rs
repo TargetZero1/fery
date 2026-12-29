@@ -154,9 +154,7 @@ pub async fn dispatch_read_tool(
                     "tool '{other}' is disabled in read-only mode (pass --allow-write to enable)"
                 ))))
             } else {
-                Some(Ok(CallToolResult::error_text(format!(
-                    "tool '{other}' is not wired in this build"
-                ))))
+                Some(crate::write_tools::dispatch_write_tool(ctx, other, args).await)
             }
         }
         _ => None,
@@ -342,7 +340,7 @@ async fn handle_sync_diff(ctx: &ToolContext<'_>, args: &Value) -> Result<CallToo
     })))
 }
 
-fn required_str_arg<'a>(args: &'a Value, field: &str) -> Result<&'a str, String> {
+pub(crate) fn required_str_arg<'a>(args: &'a Value, field: &str) -> Result<&'a str, String> {
     args.get(field)
         .and_then(Value::as_str)
         .ok_or_else(|| format!("missing required string argument '{field}'"))
