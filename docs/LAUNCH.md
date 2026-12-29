@@ -34,7 +34,6 @@ Reproducible CLI benchmarks on Windows x64 (`fery.exe`, 7.87 MB, median of 3 run
 What it does not do yet:
 - Implicit FTPS (port 990) is not enabled by default; explicit FTPS (`AUTH TLS` + `PROT P`) is supported via `suppaftp` + `tokio-rustls-ring` with TLS session reuse.
 - Prebuilt releases are Windows x64 only for now; macOS and Linux users build from source via `scripts/`.
-- Folder rename via `F2` is not implemented yet (regular files rename via copy + delete up to 64 MiB).
 - On Windows, the native titlebar follows the OS theme rather than Fery's Light/Dark toggle because GPUI `0.3.0` does not expose a safe override under `unsafe_code = "forbid"`.
 
 Repo: https://github.com/TargetZero1/fery
@@ -69,7 +68,7 @@ Interesting Rust/GPUI details we hit along the way:
 - **No-`unsafe` Windows titlebar:** Checked `gpui_platform_windows-0.3.0` and confirmed `DWMWA_USE_IMMERSIVE_DARK_MODE` is only set on OS `ImmersiveColorSet` events, so we stayed with the native frame instead of dropping `forbid(unsafe_code)`.
 - **MCP security:** Defending against colliding-prefix (`CVE-2025-53110`) and symlink/dangling-symlink (`CVE-2025-53109`) escapes with component-wise `PathJail`, plus routing `tracing_subscriber` strictly to `stderr` so `RUST_LOG` never corrupts `stdout` JSON-RPC framing.
 
-Current limitations: implicit FTPS (port 990) is not enabled by default (explicit `AUTH TLS` + `PROT P` is live), prebuilt installers are Windows x64 only for now, and `F2` rename covers regular files only.
+Current limitations: implicit FTPS (port 990) is not enabled by default (explicit `AUTH TLS` + `PROT P` is live), and prebuilt installers are Windows x64 only for now.
 
 Code & reproducible benchmarks: https://github.com/TargetZero1/fery
 Feedback and code review on the crate boundaries, `PathJail`, or transfer engine are very welcome.
@@ -94,7 +93,6 @@ Why it might fit a homelab workflow:
 Limitations right now:
 - Prebuilt binaries are Windows x64 (Scoop or direct installer/portable zip). macOS and Linux users build from source with the included scripts.
 - Implicit FTPS (port 990) is not enabled by default (SFTP, explicit FTPS `AUTH TLS`, S3, R2, B2, MinIO, GCS, Azure Blob, and WebDAV are live).
-- No folder rename yet.
 
 GitHub: https://github.com/TargetZero1/fery
 MCP setup guide (Claude Desktop, Cursor, Windsurf, VS Code, Claude Code): `docs/MCP.md`

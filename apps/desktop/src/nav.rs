@@ -7,8 +7,14 @@ use gpui::Context;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
-/// Maximum file size eligible for copy+delete inline rename (64 MiB).
+/// Maximum file size eligible for single-file copy+delete inline rename (64 MiB).
 pub const MAX_RENAME_BYTES: u64 = 64 * 1024 * 1024;
+/// Maximum number of files moved in a single folder rename operation.
+pub const MAX_FOLDER_RENAME_FILES: usize = 500;
+/// Maximum aggregate bytes moved in a single folder rename operation (128 MiB).
+pub const MAX_FOLDER_RENAME_BYTES: u64 = 128 * 1024 * 1024;
+/// Maximum directory depth walked during folder rename.
+pub const MAX_FOLDER_RENAME_DEPTH: usize = 16;
 
 /// Active inline rename editor state for a single row in a pane.
 #[derive(Debug, Clone)]
@@ -95,32 +101,133 @@ pub fn join_parent_and_name(old_path: &str, new_name: &str) -> String {
     }
 }
 
-/// Rename a regular file across any `StorageBackend` via copy + delete without clobbering.
+/// Rename a regular file or bounded directory tree across any `StorageBackend`.
+///
+/// Always copies and verifies every byte to the destination before deleting any source entry so
+/// a mid-flight failure never causes data loss.
 pub async fn rename_file_backend(
     backend: Arc<dyn StorageBackend>,
     old_path: &str,
     new_path: &str,
 ) -> Result<(), FeryError> {
     let meta = backend.stat(old_path).await?;
-    if meta.kind != EntryKind::File {
-        return Err(FeryError::Unsupported(
-            "folder rename is not supported yet; copy and delete instead".to_string(),
-        ));
-    }
-    if meta.size > MAX_RENAME_BYTES {
-        return Err(FeryError::Unsupported(format!(
-            "file exceeds rename limit ({} bytes)",
-            MAX_RENAME_BYTES
-        )));
-    }
     if backend.stat(new_path).await.is_ok() {
         return Err(FeryError::Unsupported(format!(
             "target already exists: '{new_path}'"
         )));
     }
-    let data = backend.read_bytes(old_path).await?;
-    backend.write_bytes(new_path, data).await?;
-    backend.delete(old_path).await?;
+    match meta.kind {
+        EntryKind::File => {
+            if meta.size > MAX_RENAME_BYTES {
+                return Err(FeryError::Unsupported(format!(
+                    "file exceeds rename limit ({MAX_RENAME_BYTES} bytes)"
+                )));
+            }
+            let data = backend.read_bytes(old_path).await?;
+            let expected = data.len();
+            backend.write_bytes(new_path, data).await?;
+            let written = backend.stat(new_path).await?;
+            if written.size != expected as u64 {
+                return Err(FeryError::backend(
+                    backend.backend_name(),
+                    format!("rename verification failed for '{new_path}'"),
+                ));
+            }
+            backend.delete(old_path).await?;
+            Ok(())
+        }
+        EntryKind::Dir => rename_dir_backend(backend, old_path, new_path).await,
+        EntryKind::Other => Err(FeryError::Unsupported(
+            "only regular files and folders can be renamed".to_string(),
+        )),
+    }
+}
+
+async fn rename_dir_backend(
+    backend: Arc<dyn StorageBackend>,
+    old_path: &str,
+    new_path: &str,
+) -> Result<(), FeryError> {
+    let clean_old = old_path.trim_end_matches('/');
+    let clean_new = new_path.trim_end_matches('/');
+    if clean_new == clean_old || clean_new.starts_with(&format!("{clean_old}/")) {
+        return Err(FeryError::Unsupported(
+            "cannot rename a folder into itself".to_string(),
+        ));
+    }
+
+    let mut stack: Vec<(String, usize)> = vec![(String::new(), 0)];
+    let mut rel_dirs: Vec<String> = Vec::new();
+    let mut rel_files: Vec<(String, u64)> = Vec::new();
+    let mut total_bytes: u64 = 0;
+
+    while let Some((rel, depth)) = stack.pop() {
+        if depth > MAX_FOLDER_RENAME_DEPTH {
+            return Err(FeryError::Unsupported(format!(
+                "folder exceeds rename depth limit ({MAX_FOLDER_RENAME_DEPTH})"
+            )));
+        }
+        let abs = if rel.is_empty() {
+            clean_old.to_string()
+        } else {
+            format!("{clean_old}/{rel}")
+        };
+        for entry in backend.list(&abs).await? {
+            let child_rel = if rel.is_empty() {
+                entry.name.clone()
+            } else {
+                format!("{rel}/{}", entry.name)
+            };
+            if entry.is_dir() {
+                rel_dirs.push(child_rel.clone());
+                stack.push((child_rel, depth + 1));
+            } else if entry.is_file() {
+                if rel_files.len() >= MAX_FOLDER_RENAME_FILES {
+                    return Err(FeryError::Unsupported(format!(
+                        "folder exceeds rename file limit ({MAX_FOLDER_RENAME_FILES} files)"
+                    )));
+                }
+                total_bytes = total_bytes.saturating_add(entry.size);
+                if total_bytes > MAX_FOLDER_RENAME_BYTES {
+                    return Err(FeryError::Unsupported(format!(
+                        "folder exceeds rename size limit ({MAX_FOLDER_RENAME_BYTES} bytes)"
+                    )));
+                }
+                rel_files.push((child_rel, entry.size));
+            }
+        }
+    }
+
+    // Phase 1: Create destination root & subdirectories (shallowest first).
+    backend.mkdir(clean_new).await?;
+    for rel_dir in &rel_dirs {
+        backend.mkdir(&format!("{clean_new}/{rel_dir}")).await?;
+    }
+
+    // Phase 2: Copy & verify every file before deleting any source entry.
+    for (rel_file, _) in &rel_files {
+        let src = format!("{clean_old}/{rel_file}");
+        let dst = format!("{clean_new}/{rel_file}");
+        let data = backend.read_bytes(&src).await?;
+        let expected = data.len() as u64;
+        backend.write_bytes(&dst, data).await?;
+        let written = backend.stat(&dst).await?;
+        if written.size != expected {
+            return Err(FeryError::backend(
+                backend.backend_name(),
+                format!("folder rename verification failed for '{dst}'"),
+            ));
+        }
+    }
+
+    // Phase 3: Remove source files, then subdirectories deepest-first, then root.
+    for (rel_file, _) in &rel_files {
+        backend.delete(&format!("{clean_old}/{rel_file}")).await?;
+    }
+    for rel_dir in rel_dirs.iter().rev() {
+        backend.delete(&format!("{clean_old}/{rel_dir}")).await?;
+    }
+    backend.delete(clean_old).await?;
     Ok(())
 }
 
@@ -158,12 +265,6 @@ impl FeryApp {
         let Some(entry) = pane.entries.get(entry_ix) else {
             return;
         };
-        if entry.is_dir() {
-            self.status_banner =
-                "Folder rename is not supported yet; copy and delete instead".to_string();
-            cx.notify();
-            return;
-        }
         pane.path_edit = None;
         pane.rename = Some(RenameState {
             vis_ix,
@@ -274,7 +375,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rename_file_backend_preserves_bytes_and_refuses_overwrite_or_dir() {
+    async fn rename_backend_moves_files_and_nested_folders_safely() {
         let dir = tempfile::tempdir().expect("tempdir");
         let backend: Arc<dyn StorageBackend> =
             Arc::new(CloudBackend::local(dir.path()).expect("local"));
@@ -286,26 +387,64 @@ mod tests {
             .write_bytes("taken.txt", Bytes::from_static(b"keep"))
             .await
             .expect("write taken");
-        backend.mkdir("folder").await.expect("mkdir");
+        backend.mkdir("folder/sub").await.expect("mkdir nested");
+        backend
+            .write_bytes("folder/root.txt", Bytes::from_static(b"root-data"))
+            .await
+            .expect("write root");
+        backend
+            .write_bytes("folder/sub/leaf.txt", Bytes::from_static(b"leaf-data"))
+            .await
+            .expect("write leaf");
+        backend.mkdir("empty").await.expect("mkdir empty");
 
+        // Refuse overwriting existing target and renaming a folder into itself.
         assert!(
             rename_file_backend(Arc::clone(&backend), "a.txt", "taken.txt")
                 .await
                 .is_err()
         );
         assert!(
-            rename_file_backend(Arc::clone(&backend), "folder", "folder2")
+            rename_file_backend(Arc::clone(&backend), "folder", "folder/nested")
                 .await
                 .is_err()
         );
 
+        // Single-file rename.
         rename_file_backend(Arc::clone(&backend), "a.txt", "b.txt")
             .await
-            .expect("rename ok");
+            .expect("rename file ok");
         assert!(backend.stat("a.txt").await.is_err());
         assert_eq!(
             backend.read_bytes("b.txt").await.expect("read b"),
             Bytes::from_static(b"hello rename")
         );
+
+        // Nested folder rename preserves hierarchy and removes source.
+        rename_file_backend(Arc::clone(&backend), "folder", "renamed")
+            .await
+            .expect("rename folder ok");
+        assert!(backend.stat("folder").await.is_err());
+        assert_eq!(
+            backend
+                .read_bytes("renamed/root.txt")
+                .await
+                .expect("read root"),
+            Bytes::from_static(b"root-data")
+        );
+        assert_eq!(
+            backend
+                .read_bytes("renamed/sub/leaf.txt")
+                .await
+                .expect("read leaf"),
+            Bytes::from_static(b"leaf-data")
+        );
+
+        // Empty folder rename.
+        rename_file_backend(Arc::clone(&backend), "empty", "empty-renamed")
+            .await
+            .expect("rename empty ok");
+        assert!(backend.stat("empty").await.is_err());
+        assert!(backend.stat("empty-renamed").await.expect("stat").is_dir());
     }
 }

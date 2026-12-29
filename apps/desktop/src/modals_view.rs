@@ -3,11 +3,12 @@ use crate::icons::icon;
 use crate::importer_view::render_importer;
 use crate::preview_view::render_preview;
 use crate::profile_modal::render_new_profile;
+use crate::settings_view::render_settings;
 use crate::ssh_view::render_ssh_cmd;
 use crate::state::{ActiveModal, PaletteAction, palette_items};
 use crate::sync_view::render_sync_diff;
 use crate::theme::{Palette, mono_font};
-use crate::ui::{kbd_pill, primary_btn, secondary_btn, toggle_switch};
+use crate::ui::{kbd_pill, primary_btn, secondary_btn};
 use gpui::{Context, FontWeight, div, prelude::*, px};
 
 pub fn render_modal(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> impl IntoElement {
@@ -56,112 +57,6 @@ pub fn render_modal(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
                 .child(body),
         )
         .into_any_element()
-}
-
-fn render_settings(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> impl IntoElement {
-    let s = &app.settings;
-    div()
-        .flex()
-        .flex_col()
-        .child(modal_header("icons/settings.svg", "Settings", p, cx))
-        .child(
-            div()
-                .p_4()
-                .flex()
-                .flex_col()
-                .gap_2p5()
-                .child(setting_row(
-                    "Dark mode",
-                    "Use carbon-zinc studio palette",
-                    "set-theme",
-                    matches!(s.theme, crate::theme::ThemeMode::Dark),
-                    p,
-                    cx.listener(|this, _, _, cx| this.toggle_theme(cx)),
-                ))
-                .child(setting_row(
-                    "Verify transfers with BLAKE3",
-                    "Re-hash destination bytes after every upload",
-                    "set-verify",
-                    s.verify_blake3,
-                    p,
-                    cx.listener(|this, _, _, cx| this.toggle_verify(cx)),
-                ))
-                .child(setting_row(
-                    "Confirm before deleting",
-                    "Show confirmation dialog before removing files",
-                    "set-confirm-del",
-                    s.confirm_delete,
-                    p,
-                    cx.listener(|this, _, _, cx| this.toggle_confirm_delete(cx)),
-                ))
-                .child(setting_row(
-                    "Show hidden files",
-                    "Display dotfiles starting with a period",
-                    "set-hidden",
-                    s.show_hidden,
-                    p,
-                    cx.listener(|this, _, _, cx| this.toggle_show_hidden(cx)),
-                ))
-                .child(
-                    div()
-                        .px_3()
-                        .py_2p5()
-                        .rounded_lg()
-                        .bg(p.surface)
-                        .border_1()
-                        .border_color(p.border)
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(p.text)
-                                        .child("Parallel transfer slots"),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(11.0))
-                                        .text_color(p.text_muted)
-                                        .child("Semaphore-bounded concurrency (1–64)"),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_1p5()
-                                .child(secondary_btn(
-                                    "conc-dec",
-                                    "−",
-                                    p,
-                                    cx.listener(|this, _, _, cx| this.adjust_concurrency(-2, cx)),
-                                ))
-                                .child(
-                                    div()
-                                        .w(px(36.0))
-                                        .flex()
-                                        .justify_center()
-                                        .font_family(mono_font())
-                                        .text_xs()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(p.text)
-                                        .child(s.concurrency.to_string()),
-                                )
-                                .child(secondary_btn(
-                                    "conc-inc",
-                                    "+",
-                                    p,
-                                    cx.listener(|this, _, _, cx| this.adjust_concurrency(2, cx)),
-                                )),
-                        ),
-                ),
-        )
 }
 
 fn render_palette(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> impl IntoElement {
@@ -437,44 +332,4 @@ pub fn modal_header(
                 .on_click(cx.listener(|this, _, _, cx| this.close_modal(cx)))
                 .child(kbd_pill("ESC", p)),
         )
-}
-
-fn setting_row(
-    title: &'static str,
-    desc: &'static str,
-    id: &'static str,
-    checked: bool,
-    p: Palette,
-    on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
-) -> impl IntoElement {
-    div()
-        .px_3()
-        .py_2p5()
-        .rounded_lg()
-        .bg(p.surface)
-        .border_1()
-        .border_color(p.border)
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap_3()
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_xs()
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(p.text)
-                        .child(title),
-                )
-                .child(
-                    div()
-                        .text_size(px(11.0))
-                        .text_color(p.text_muted)
-                        .child(desc),
-                ),
-        )
-        .child(toggle_switch(id, checked, p, on_click))
 }

@@ -21,6 +21,7 @@ mod queue_view;
 mod runtime;
 mod selection;
 mod settings;
+mod settings_view;
 mod sidebar_view;
 mod ssh_view;
 mod state;

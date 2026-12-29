@@ -135,6 +135,19 @@ impl FeryApp {
             }
         });
 
+        let max_bytes_per_sec = self.settings.bandwidth_limit_bytes_per_sec();
+        let checkpoint_path = self
+            .settings
+            .use_checkpoints
+            .then(|| {
+                let src_label = src.backend_name();
+                let dst_label = dst.backend_name();
+                crate::settings::AppSettings::checkpoint_path_for(
+                    src_label, &src_path, dst_label, &dst_path,
+                )
+            })
+            .flatten();
+
         self.bridge.spawn(async move {
             let res = TransferEngine::copy_tree_with_control(
                 src,
@@ -144,7 +157,8 @@ impl FeryApp {
                 TransferOptions {
                     concurrency,
                     verify_integrity: verify,
-                    ..TransferOptions::default()
+                    max_bytes_per_sec,
+                    checkpoint_path,
                 },
                 Some(prog_tx),
                 Some(control),
@@ -429,37 +443,6 @@ impl FeryApp {
             }
         })
         .detach();
-    }
-
-    pub fn toggle_theme(&mut self, cx: &mut Context<Self>) {
-        self.settings.theme = self.settings.theme.toggle();
-        let _ = self.settings.save_default();
-        cx.notify();
-    }
-
-    pub fn toggle_verify(&mut self, cx: &mut Context<Self>) {
-        self.settings.verify_blake3 = !self.settings.verify_blake3;
-        let _ = self.settings.save_default();
-        cx.notify();
-    }
-
-    pub fn toggle_confirm_delete(&mut self, cx: &mut Context<Self>) {
-        self.settings.confirm_delete = !self.settings.confirm_delete;
-        let _ = self.settings.save_default();
-        cx.notify();
-    }
-
-    pub fn toggle_show_hidden(&mut self, cx: &mut Context<Self>) {
-        self.settings.show_hidden = !self.settings.show_hidden;
-        let _ = self.settings.save_default();
-        self.recompute_active_filter(cx);
-    }
-
-    pub fn adjust_concurrency(&mut self, delta: isize, cx: &mut Context<Self>) {
-        let next = (self.settings.concurrency as isize + delta).clamp(1, 64) as usize;
-        self.settings.concurrency = next;
-        let _ = self.settings.save_default();
-        cx.notify();
     }
 
     pub fn close_modal(&mut self, cx: &mut Context<Self>) {

@@ -92,7 +92,6 @@ FileZilla still ships ad-bundled Windows installers and paywalls S3 behind Pro. 
 
 - **Implicit FTPS (port 990)** is not enabled by default; explicit FTPS (`AUTH TLS` + `PROT P`) is supported with TLS session reuse.
 - **Prebuilt binaries** currently cover Windows x64; macOS and Linux users build from source with the scripts in `scripts/`.
-- **Folder rename (`F2`)** is not supported yet (single regular files rename safely via copy + delete up to `64 MiB`).
 - **Native Windows titlebar** follows the OS Light/Dark mode (GPUI `0.3.0` does not expose a safe public override under `unsafe_code = "forbid"`).
 
 ---
