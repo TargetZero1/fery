@@ -126,6 +126,63 @@ impl FeryApp {
         }
     }
 
+    pub fn test_new_profile_connection(&mut self, cx: &mut Context<Self>) {
+        let ActiveModal::NewProfile(draft) = &mut self.modal else {
+            return;
+        };
+        if draft.testing {
+            return;
+        }
+        let (profile, maybe_secret) = match draft.build_profile() {
+            Ok(pair) => pair,
+            Err(err) => {
+                draft.error = Some(err.to_string());
+                draft.test_message = None;
+                draft.test_ok = None;
+                cx.notify();
+                return;
+            }
+        };
+        draft.testing = true;
+        draft.error = None;
+        draft.test_ok = None;
+        draft.test_message = Some("Testing connection...".to_string());
+        cx.notify();
+
+        let (tx, mut rx) = mpsc::channel(1);
+        self.bridge.spawn(async move {
+            let res = crate::connect::test_profile_connection(&profile, maybe_secret.as_deref())
+                .await
+                .map_err(|e| e.to_string());
+            let _ = tx.send(res).await;
+        });
+
+        cx.spawn(async move |this, cx| {
+            if let Some(res) = rx.recv().await {
+                let _ = this.update(cx, |app, cx| {
+                    if let ActiveModal::NewProfile(d) = &mut app.modal {
+                        d.testing = false;
+                        match res {
+                            Ok(count) => {
+                                d.test_ok = Some(true);
+                                d.test_message =
+                                    Some(format!("Connected ({count} entries at root)"));
+                                d.error = None;
+                            }
+                            Err(err) => {
+                                d.test_ok = Some(false);
+                                d.test_message = None;
+                                d.error = Some(format!("Test failed: {err}"));
+                            }
+                        }
+                    }
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
     pub fn save_new_profile(&mut self, cx: &mut Context<Self>) {
         let ActiveModal::NewProfile(draft) = &mut self.modal else {
             return;

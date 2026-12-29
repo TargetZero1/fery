@@ -29,6 +29,9 @@ pub struct ProfileDraft {
     pub root: String,
     pub secret: String,
     pub error: Option<String>,
+    pub testing: bool,
+    pub test_ok: Option<bool>,
+    pub test_message: Option<String>,
 }
 
 impl Default for ProfileDraft {
@@ -44,6 +47,9 @@ impl Default for ProfileDraft {
             root: String::new(),
             secret: String::new(),
             error: None,
+            testing: false,
+            test_ok: None,
+            test_message: None,
         }
     }
 }
@@ -269,6 +275,24 @@ pub fn render_new_profile(
                     p,
                     cx,
                 ))
+                .when_some(draft.test_message.clone(), |this, msg| {
+                    let ok = draft.test_ok == Some(true);
+                    let (fg, bg) = if ok {
+                        (p.success, p.success_soft)
+                    } else {
+                        (p.accent_text, p.accent_soft)
+                    };
+                    this.child(
+                        div()
+                            .px_2p5()
+                            .py_1p5()
+                            .rounded_md()
+                            .bg(bg)
+                            .text_xs()
+                            .text_color(fg)
+                            .child(msg),
+                    )
+                })
                 .when_some(draft.error.clone(), |this, err| {
                     this.child(
                         div()
@@ -287,6 +311,16 @@ pub fn render_new_profile(
                         .flex()
                         .justify_end()
                         .gap_2()
+                        .child(secondary_btn(
+                            "prof-test",
+                            if draft.testing {
+                                "Testing..."
+                            } else {
+                                "Test Connection"
+                            },
+                            p,
+                            cx.listener(|this, _, _, cx| this.test_new_profile_connection(cx)),
+                        ))
                         .child(secondary_btn(
                             "prof-cancel",
                             "Cancel",

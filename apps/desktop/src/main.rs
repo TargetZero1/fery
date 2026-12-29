@@ -7,6 +7,7 @@ mod app_tools;
 mod connect;
 mod demo;
 mod edit_on_save;
+mod history;
 mod icons;
 mod importer_view;
 mod modals_view;

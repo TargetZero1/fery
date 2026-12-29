@@ -183,6 +183,15 @@ impl FeryApp {
                             job.bytes_done = summary.bytes_transferred;
                             job.bytes_total = summary.bytes_transferred;
                             let rate = summary.throughput_mib_per_sec();
+                            app.history.record_outcome(
+                                job.label.clone(),
+                                &job.status,
+                                summary.files_transferred,
+                                summary.bytes_transferred,
+                                rate,
+                                summary.verified,
+                            );
+                            let _ = app.history.save_default();
                             app.throughput.push(rate);
                             app.status_banner = format!(
                                 "Transferred {} file(s) at {rate:.2} MiB/s",
@@ -193,10 +202,28 @@ impl FeryApp {
                         }
                         Event::Finished(Err(FeryError::Cancelled)) => {
                             job.status = JobStatus::Cancelled;
+                            app.history.record_outcome(
+                                job.label.clone(),
+                                &job.status,
+                                job.files_done,
+                                job.bytes_done,
+                                0.0,
+                                job.verify,
+                            );
+                            let _ = app.history.save_default();
                             app.status_banner = "Transfer cancelled".to_string();
                         }
                         Event::Finished(Err(e)) => {
                             job.status = JobStatus::Failed(e.to_string());
+                            app.history.record_outcome(
+                                job.label.clone(),
+                                &job.status,
+                                job.files_done,
+                                job.bytes_done,
+                                0.0,
+                                job.verify,
+                            );
+                            let _ = app.history.save_default();
                             app.status_banner = format!("Transfer failed: {e}");
                         }
                     }
@@ -257,6 +284,12 @@ impl FeryApp {
     pub fn clear_finished_jobs(&mut self, cx: &mut Context<Self>) {
         self.queue
             .retain(|j| matches!(j.status, JobStatus::Running | JobStatus::Paused));
+        cx.notify();
+    }
+
+    pub fn clear_history(&mut self, cx: &mut Context<Self>) {
+        self.history.clear();
+        let _ = self.history.save_default();
         cx.notify();
     }
 

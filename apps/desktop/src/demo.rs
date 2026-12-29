@@ -96,6 +96,14 @@ pub fn seed_demo_workspace(
             last_tick: now,
             rate_mib_s: 112.4,
         });
+        app.history.record_outcome(
+            "configs/r2-cors.json -> r2://prod-assets".into(),
+            &JobStatus::Done,
+            1,
+            840,
+            42.0,
+            true,
+        );
         for v in [
             18.0, 36.0, 54.0, 82.0, 96.0, 108.0, 119.5, 112.4, 98.0, 116.2, 121.0, 109.8,
         ] {

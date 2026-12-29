@@ -1,6 +1,7 @@
 use crate::connect::{PaneSource, default_local_root, open_pane_backend};
 use crate::demo::seed_demo_workspace;
 use crate::edit_on_save::EditWatchHandle;
+use crate::history::TransferHistory;
 use crate::icons::icon;
 use crate::modals_view::render_modal;
 use crate::pane_view::render_pane;
@@ -34,6 +35,8 @@ pub struct FeryApp {
     pub panes: [PaneState; 2],
     pub active_pane: usize,
     pub queue: Vec<QueueItem>,
+    pub history: TransferHistory,
+    pub show_history: bool,
     pub throughput: ThroughputHistory,
     pub show_queue: bool,
     pub modal: ActiveModal,
@@ -68,6 +71,8 @@ impl FeryApp {
             ],
             active_pane: 0,
             queue: Vec::new(),
+            history: TransferHistory::load_default(),
+            show_history: false,
             throughput: ThroughputHistory::new(),
             show_queue: true,
             modal: ActiveModal::None,

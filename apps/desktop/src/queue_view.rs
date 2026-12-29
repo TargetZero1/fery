@@ -1,6 +1,7 @@
 use crate::app::FeryApp;
+use crate::history::HistoryStatus;
 use crate::icons::icon;
-use crate::state::{JobStatus, format_size};
+use crate::state::{JobStatus, format_epoch_utc, format_size};
 use crate::theme::{Palette, mono_font};
 use crate::ui::{ghost_btn, icon_btn};
 use gpui::{Context, FontWeight, div, prelude::*, px};
@@ -9,6 +10,9 @@ pub fn render_queue(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
     let peak = app.throughput.peak();
     let latest = app.throughput.latest();
     let samples: Vec<f64> = app.throughput.samples().iter().copied().collect();
+    let show_history = app.show_history;
+    let hist_count = app.history.entries.len();
+    let hist_label = format!("History ({hist_count})");
 
     div()
         .h(px(164.0))
@@ -84,15 +88,126 @@ pub fn render_queue(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
                             }),
                         ))
                         .child(ghost_btn(
-                            "queue-clear-done",
-                            "icons/trash.svg",
-                            "Clear Done",
+                            "queue-history-toggle",
+                            "icons/layers.svg",
+                            if show_history {
+                                "Active Queue".to_string()
+                            } else {
+                                hist_label
+                            },
                             p,
-                            cx.listener(|this, _, _, cx| this.clear_finished_jobs(cx)),
-                        )),
+                            cx.listener(|this, _, _, cx| {
+                                this.show_history = !this.show_history;
+                                cx.notify();
+                            }),
+                        ))
+                        .child(if show_history {
+                            ghost_btn(
+                                "queue-clear-history",
+                                "icons/trash.svg",
+                                "Clear History",
+                                p,
+                                cx.listener(|this, _, _, cx| this.clear_history(cx)),
+                            )
+                            .into_any_element()
+                        } else {
+                            ghost_btn(
+                                "queue-clear-done",
+                                "icons/trash.svg",
+                                "Clear Done",
+                                p,
+                                cx.listener(|this, _, _, cx| this.clear_finished_jobs(cx)),
+                            )
+                            .into_any_element()
+                        }),
                 ),
         )
-        .child(
+        .child(if show_history {
+            div()
+                .flex_1()
+                .min_h_0()
+                .overflow_hidden()
+                .p_2p5()
+                .flex()
+                .flex_col()
+                .gap_1p5()
+                .when(app.history.entries.is_empty(), |this| {
+                    this.child(
+                        div()
+                            .flex_1()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap_2()
+                            .text_xs()
+                            .text_color(p.text_muted)
+                            .child("No completed transfers recorded yet."),
+                    )
+                })
+                .children(app.history.entries.iter().rev().take(5).map(|item| {
+                    let (st_label, st_color, st_bg) = match item.status {
+                        HistoryStatus::Done => ("Done", p.success, p.success_soft),
+                        HistoryStatus::Cancelled => ("Cancelled", p.text_muted, p.surface_hover),
+                        HistoryStatus::Failed => ("Failed", p.danger, p.danger_soft),
+                    };
+                    div()
+                        .px_3()
+                        .py_1p5()
+                        .rounded_lg()
+                        .bg(p.surface)
+                        .border_1()
+                        .border_color(p.border)
+                        .flex()
+                        .items_center()
+                        .gap_2p5()
+                        .child(
+                            div()
+                                .flex_none()
+                                .font_family(mono_font())
+                                .text_size(px(10.5))
+                                .text_color(p.text_muted)
+                                .child(format_epoch_utc(item.timestamp_epoch_secs)),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_xs()
+                                .text_color(p.text)
+                                .child(item.label.clone()),
+                        )
+                        .child(
+                            div()
+                                .flex_none()
+                                .font_family(mono_font())
+                                .text_size(px(10.5))
+                                .text_color(p.text_muted)
+                                .child(format!(
+                                    "{} · {:.1} MiB/s",
+                                    format_size(item.bytes_transferred, false),
+                                    item.rate_mib_s
+                                )),
+                        )
+                        .when(item.verified, |this| {
+                            this.child(icon("icons/shield.svg", 11.0, p.success))
+                        })
+                        .child(
+                            div()
+                                .flex_none()
+                                .px_2()
+                                .py(px(1.5))
+                                .rounded_full()
+                                .bg(st_bg)
+                                .text_size(px(10.0))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(st_color)
+                                .child(st_label),
+                        )
+                }))
+                .into_any_element()
+        } else {
             div()
                 .flex_1()
                 .min_h_0()
@@ -289,6 +404,7 @@ pub fn render_queue(app: &FeryApp, p: Palette, cx: &mut Context<FeryApp>) -> imp
                                         .bg(status_color),
                                 ),
                         )
-                })),
-        )
+                }))
+                .into_any_element()
+        })
 }

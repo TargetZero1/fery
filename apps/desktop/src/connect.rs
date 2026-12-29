@@ -68,6 +68,134 @@ pub async fn open_pane_backend(source: &PaneSource) -> Result<Arc<dyn StorageBac
     }
 }
 
+pub async fn test_profile_connection(
+    profile: &RemoteProfile,
+    secret_override: Option<&str>,
+) -> Result<usize> {
+    let backend = match secret_override {
+        Some(secret) => backend_with_inline_secret(profile, secret).await?,
+        None => backend_from_profile(profile).await?,
+    };
+    let entries = tokio::time::timeout(std::time::Duration::from_secs(10), backend.list(""))
+        .await
+        .map_err(|_| {
+            FeryError::backend(profile.protocol.as_str(), "connection timed out (10s)")
+        })??;
+    Ok(entries.len())
+}
+
+async fn backend_with_inline_secret(
+    profile: &RemoteProfile,
+    secret: &str,
+) -> Result<Arc<dyn StorageBackend>> {
+    match profile.protocol {
+        Protocol::Local => {
+            let root = profile.root.as_deref().unwrap_or(".");
+            Ok(Arc::new(CloudBackend::local(root)?))
+        }
+        Protocol::S3 | Protocol::R2 | Protocol::B2 | Protocol::Minio => {
+            let bucket = profile
+                .bucket
+                .clone()
+                .ok_or_else(|| FeryError::InvalidUri {
+                    uri: profile.name.clone(),
+                    reason: "object storage profile requires bucket".into(),
+                })?;
+            let (ak, sk) = KeychainStore::parse_key_pair(secret).ok_or_else(|| {
+                FeryError::Auth(
+                    "S3 keychain secret must be formatted as ACCESS_KEY:SECRET_KEY".into(),
+                )
+            })?;
+            Ok(Arc::new(CloudBackend::s3(
+                profile.protocol.as_str(),
+                S3Config {
+                    bucket,
+                    region: profile.region.clone(),
+                    endpoint: profile.endpoint.clone(),
+                    root: profile.root.clone(),
+                    access_key_id: Some(ak),
+                    secret_access_key: Some(sk),
+                },
+            )?))
+        }
+        Protocol::Webdav => {
+            let endpoint = profile
+                .endpoint
+                .clone()
+                .or_else(|| profile.host.clone())
+                .ok_or_else(|| FeryError::InvalidUri {
+                    uri: profile.name.clone(),
+                    reason: "webdav profile requires endpoint or host".into(),
+                })?;
+            Ok(Arc::new(CloudBackend::webdav(WebdavConfig {
+                endpoint,
+                root: profile.root.clone(),
+                username: profile.username.clone(),
+                password: Some(secret.to_string()),
+            })?))
+        }
+        Protocol::Sftp => {
+            let host = profile.host.clone().ok_or_else(|| FeryError::InvalidUri {
+                uri: profile.name.clone(),
+                reason: "SFTP profile requires host".into(),
+            })?;
+            let username = profile
+                .username
+                .clone()
+                .ok_or_else(|| FeryError::Auth("SFTP profile requires username".into()))?;
+            let mut cfg = SftpConfig::new(host, username, SftpAuth::Password(secret.to_string()));
+            if let Some(port) = profile.port {
+                cfg.port = port;
+            }
+            if let Some(root) = &profile.root {
+                cfg.root = root.clone();
+            }
+            cfg.host_key_policy = HostKeyPolicy::Strict;
+            Ok(Arc::new(SftpBackend::connect(cfg).await?))
+        }
+        Protocol::Gcs => {
+            let bucket = profile
+                .bucket
+                .clone()
+                .ok_or_else(|| FeryError::InvalidUri {
+                    uri: profile.name.clone(),
+                    reason: "GCS profile requires bucket".into(),
+                })?;
+            Ok(Arc::new(CloudBackend::gcs(GcsConfig {
+                bucket,
+                root: profile.root.clone(),
+                endpoint: profile.endpoint.clone(),
+                credential: Some(secret.to_string()),
+                credential_path: None,
+            })?))
+        }
+        Protocol::Azblob => {
+            let container = profile
+                .bucket
+                .clone()
+                .ok_or_else(|| FeryError::InvalidUri {
+                    uri: profile.name.clone(),
+                    reason: "Azure Blob profile requires bucket (container name)".into(),
+                })?;
+            let (name, key) = KeychainStore::parse_key_pair(secret).ok_or_else(|| {
+                FeryError::Auth(
+                    "Azure Blob secret must be formatted as ACCOUNT_NAME:ACCOUNT_KEY".into(),
+                )
+            })?;
+            Ok(Arc::new(CloudBackend::azblob(AzblobConfig {
+                container,
+                root: profile.root.clone(),
+                endpoint: profile.endpoint.clone().or_else(|| profile.host.clone()),
+                account_name: Some(name),
+                account_key: Some(key),
+            })?))
+        }
+        Protocol::Ftps => Err(FeryError::Unsupported(
+            "FTPS backend is not implemented yet".into(),
+        )),
+    }
+}
+
 async fn backend_from_profile(profile: &RemoteProfile) -> Result<Arc<dyn StorageBackend>> {
     match profile.protocol {
         Protocol::Local => {
@@ -282,4 +410,26 @@ pub fn scan_local_configs() -> ImportResult {
     }
 
     combined
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn test_connection_local_returns_entry_count() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::fs::write(dir.path().join("a.txt"), b"a").expect("write a");
+        std::fs::write(dir.path().join("b.txt"), b"b").expect("write b");
+
+        let mut profile = RemoteProfile::new("local-test", Protocol::Local);
+        profile.root = Some(dir.path().to_string_lossy().into_owned());
+        let count = test_profile_connection(&profile, None)
+            .await
+            .expect("local test connection");
+        assert_eq!(count, 2);
+
+        let ftps = RemoteProfile::new("ftps-test", Protocol::Ftps);
+        assert!(test_profile_connection(&ftps, None).await.is_err());
+    }
 }
