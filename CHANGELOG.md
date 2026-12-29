@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
 ### Added
 - **Hardened opt-in MCP server (`fery-mcp`, `fery mcp`):** Added dual-era (`2025-11-25` legacy + `2026-07-28` stateless) stdio JSON-RPC 2.0 server with read-only defaults, segment-boundary + symlink/dangling-symlink `PathJail`, pure-Rust secret redaction, bounded framing (`1 MiB` line, `256 KiB`–`1 MiB` read, `500`–`5000` list/diff, `64 MiB` copy), opt-in `--allow-write` tools (`fery_mkdir`, `fery_copy`, `fery_sync_apply` with `delete_extra` always false), `stderr` tracing isolation, end-to-end stdio subprocess tests, and setup docs (`docs/MCP.md`).
 - **Desktop multi-select and batch operations (`apps/desktop`):** Added `Ctrl+Click` / `Cmd+Click` toggle, `Shift+Click` and `Shift+Up`/`Shift+Down` range selection with pinned anchor, `Ctrl+A` select all, `Escape` collapse, batch cross-pane drag-and-drop and copy, clickable header selection count pill (`N selected · size`), dynamic `Copy (N)` label, and batch delete confirmation summary with preview list and overflow count.

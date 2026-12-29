@@ -1,5 +1,5 @@
 {
-    "version": "0.3.0",
+    "version": "0.5.0",
     "description": "Pure-Rust, zero-adware SFTP, S3, Cloudflare R2, GCS, Azure Blob & WebDAV dual-pane transfer studio and CLI.",
     "homepage": "https://github.com/TargetZero1/fery",
     "license": "MIT",
@@ -9,12 +9,12 @@
     "architecture": {
         "64bit": {
             "url": [
-                "https://github.com/TargetZero1/fery/releases/download/v0.3.0/Fery-Portable.exe",
-                "https://github.com/TargetZero1/fery/releases/download/v0.3.0/fery-cli.exe"
+                "https://github.com/TargetZero1/fery/releases/download/v0.5.0/Fery-Portable.exe",
+                "https://github.com/TargetZero1/fery/releases/download/v0.5.0/fery-cli.exe"
             ],
             "hash": [
-                "751f0294f00b27c3376e96b2fac2ab9ce247b619a713f29184470d6bfe33f475",
-                "304ad905adcabcfb80ec7db474908e773592f2b65930cac39560482142db7ada"
+                "8564db383f5b89e542508f4db2203385a69350b9e3f15dd36f24737b0e1ac0a2",
+                "ad3e6ba90cc650d8eca06cd84235466c3a3ed395339dc6a7ba4bfa5762c723ad"
             ]
         }
     },

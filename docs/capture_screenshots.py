@@ -21,7 +21,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 OUT_DIR = os.path.join(ROOT, "docs", "images")
 BIN_CANDIDATES = [
     os.path.join(ROOT, "target", "release", "fery-desktop.exe"),
-    os.path.join(ROOT, "release", "v0.3.0", "Fery-Portable.exe"),
+    os.path.join(ROOT, "release", "v0.5.0", "Fery-Portable.exe"),
 ]
 
 user32 = ctypes.windll.user32

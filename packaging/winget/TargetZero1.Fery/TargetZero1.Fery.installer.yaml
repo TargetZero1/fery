@@ -1,14 +1,14 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
 
 PackageIdentifier: TargetZero1.Fery
-PackageVersion: 0.3.0
+PackageVersion: 0.5.0
 InstallerType: nullsoft
 Scope: user
 UpgradeBehavior: install
-ReleaseDate: 2026-12-28
+ReleaseDate: 2026-12-29
 Installers:
 - Architecture: x64
-  InstallerUrl: https://github.com/TargetZero1/fery/releases/download/v0.3.0/Fery_0.3.0_x64-setup.exe
-  InstallerSha256: 72B01A6C523DD01745AEAB0F6B82AE731DD873DEE626157C61BA6053A595A11E
+  InstallerUrl: https://github.com/TargetZero1/fery/releases/download/v0.5.0/Fery_0.5.0_x64-setup.exe
+  InstallerSha256: F18B37A122DE355BC2F89B08AAB6AA97E49961677DCE7FDDBA3F46C68587237A
 ManifestType: installer
 ManifestVersion: 1.10.0

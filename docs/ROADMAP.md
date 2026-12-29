@@ -37,11 +37,11 @@ Fery ships incrementally with verified milestones rather than dumping an unteste
 - [x] Persistent Transfer History, New Profile **Test Connection**, bandwidth throttling, and resumable checkpoints
 - [ ] Pure-Rust FTPS (`crates/fery-ftps` via `suppaftp` + `tokio-rustls-ring`, see `docs/adr/005-ftps-and-resumable-transfers.md`)
 
-## Phase 5 — Optional Hardened MCP Server (`v0.5.0`) *(Complete on `main`)*
+## Phase 5 — Optional Hardened MCP Server (`v0.5.0`) *(Complete)*
 - [x] Opt-in stdio JSON-RPC MCP server (`crates/fery-mcp`, `fery mcp`) for AI coding agents
 - [x] Read-only by default, strict bucket/prefix path jail, bounded outputs, secret redaction, opt-in `--allow-write`
 
 ## Phase 6 — `v1.0.0` Production Packaging & Benchmarks
 - [x] Packaging manifests & build scripts: Windows NSIS/Portable/Scoop/Winget/Chocolatey, macOS `.dmg` (arm64 + x64) + Homebrew Cask, Linux `.deb`/AppImage + AUR + Flatpak
-- [x] Live Windows `v0.3.0` release hashes published to Scoop/Winget/Chocolatey manifests
+- [x] Live Windows `v0.5.0` release hashes published to Scoop/Winget/Chocolatey manifests
 - [x] Reproducible benchmark script (`docs/bench.ps1` with JSON export + MCP round-trip) and launch drafts (`docs/LAUNCH.md`)

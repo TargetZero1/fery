@@ -1,5 +1,5 @@
 param(
-  [string]$OutDir = 'release\v0.3.0'
+  [string]$OutDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -7,6 +7,9 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
 
 $version = (Select-String -Path 'Cargo.toml' -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+if (-not $OutDir) {
+  $OutDir = "release\v$version"
+}
 if (-not $env:CARGO_BUILD_JOBS) {
   $env:CARGO_BUILD_JOBS = '4'
 }
@@ -37,7 +40,7 @@ if ($cmd) {
   $makensis = $cmd.Source
 } else {
   foreach ($cand in @(
-    'C:\Users\Vijay Brara\AppData\Local\tauri\NSIS-3.13\makensis.exe',
+    (Join-Path $env:LOCALAPPDATA 'tauri\NSIS-3.13\makensis.exe'),
     'C:\Program Files (x86)\NSIS\makensis.exe',
     'C:\Program Files\NSIS\makensis.exe'
   )) {
