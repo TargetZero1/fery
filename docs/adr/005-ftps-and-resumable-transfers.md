@@ -43,3 +43,10 @@
 - `suppaftp` crate & async `rustls` docs: <https://docs.rs/suppaftp>
 - `suppaftp` TLS session reuse discussion (`vsftpd` `require_ssl_reuse`): <https://github.com/veeso/suppaftp>
 - `aws-lc-rs` vs `ring` comparison: <https://crates.io/crates/aws-lc-rs>
+
+## Addendum — Implicit FTPS (`port 990`) Evaluation (2026-12-30)
+
+- Inspected the locked `suppaftp 13.1.0` crate directly:
+  - Feature `deprecated = []` adds **zero** extra crates to `Cargo.lock` and unlocks `AsyncRustlsFtpStream::connect_secure_implicit_with_stream` (connecting TLS immediately on the socket before greeting, then reusing the shared `rustls` `ClientSessionMemoryCache(64)` across data channels).
+  - Per RFC 4217, implicit FTPS remains deprecated in favor of explicit `AUTH TLS`, so **Fery** will keep explicit FTPS as the default and add implicit FTPS strictly as an opt-in mode (`FtpsConfig::implicit_tls: bool`, defaulting to `false`, auto-enabled when `options.implicit_tls = "true"` or `port == 990` only when explicitly requested).
+  - Planned implementation slice (Cycle 26): enable `suppaftp` `"deprecated"` feature in `crates/fery-ftps/Cargo.toml`, add `FtpsConfig::implicit_tls`, wire `options.implicit_tls` in CLI + desktop `connect_ftps`, and add a loopback TLS-first mock test asserting `HandshakeKind::Resumed`.

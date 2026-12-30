@@ -298,3 +298,75 @@ fn mcp_rejects_unsupported_protocol_version_and_control_paths() {
     assert!(e5);
     assert!(!p5.as_str().unwrap().contains(&aws_key));
 }
+
+#[test]
+fn mcp_sync_exclude_globs_work_end_to_end_over_stdio() {
+    let root = tempdir().expect("tempdir");
+    let app = root.path().join("app");
+    std::fs::create_dir_all(app.join("src/node_modules")).expect("mkdir nm");
+    std::fs::create_dir_all(app.join("dst")).expect("mkdir dst");
+    std::fs::write(app.join("src/keep.txt"), b"keep").expect("write keep");
+    std::fs::write(app.join("src/debug.log"), b"log").expect("write log");
+    std::fs::write(app.join("src/node_modules/pkg.js"), b"pkg").expect("write pkg");
+    std::fs::write(app.join("dst/stale.txt"), b"stale").expect("write stale");
+
+    let requests = vec![
+        json!({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {
+                "name": "fery_sync_diff",
+                "arguments": {
+                    "src_path": "src",
+                    "dst_path": "dst",
+                    "exclude": ["*.log", "node_modules"]
+                }
+            }
+        }),
+        json!({
+            "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {
+                "name": "fery_sync_apply",
+                "arguments": {
+                    "src_path": "src",
+                    "dst_path": "dst",
+                    "exclude": ["*.log", "node_modules"]
+                }
+            }
+        }),
+        json!({
+            "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+            "params": {
+                "name": "fery_sync_diff",
+                "arguments": {
+                    "src_path": "src",
+                    "dst_path": "dst",
+                    "exclude": ["../escape"]
+                }
+            }
+        }),
+    ];
+
+    let root_str = root.path().to_str().expect("root str");
+    let (replies, _stderr) = run_mcp(
+        &["--root", root_str, "--prefix", "app", "--allow-write"],
+        &requests,
+    );
+    assert_eq!(replies.len(), 3);
+
+    let (e1, p1) = call_result(&replies[0]);
+    assert!(!e1);
+    assert_eq!(p1["upload"], 1);
+    assert_eq!(p1["excludes"], json!(["*.log", "node_modules"]));
+
+    let (e2, p2) = call_result(&replies[1]);
+    assert!(!e2);
+    assert_eq!(p2["files_transferred"], 1);
+    assert_eq!(p2["delete_extra"], false);
+    assert_eq!(std::fs::read(app.join("dst/keep.txt")).unwrap(), b"keep");
+    assert_eq!(std::fs::read(app.join("dst/stale.txt")).unwrap(), b"stale");
+    assert!(!app.join("dst/debug.log").exists());
+    assert!(!app.join("dst/node_modules/pkg.js").exists());
+
+    let (e3, _p3) = call_result(&replies[2]);
+    assert!(e3);
+}
