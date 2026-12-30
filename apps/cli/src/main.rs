@@ -2,7 +2,8 @@
 
 mod commands;
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
+use clap_complete::{Shell, generate};
 use commands::{bench, fs, import, mcp, profiles, sync_cmd};
 use fery_core::Result;
 use std::path::PathBuf;
@@ -76,6 +77,9 @@ enum Commands {
         /// Exclude relative paths or names matching a glob (repeatable, e.g. --exclude "*.log")
         #[arg(long = "exclude", value_name = "GLOB")]
         excludes: Vec<String>,
+        /// Abort before applying if planned deletions exceed N
+        #[arg(long, value_name = "N")]
+        max_delete: Option<usize>,
     },
     /// Run a self-contained parallel transfer benchmark with BLAKE3 verification
     Bench {
@@ -88,6 +92,8 @@ enum Commands {
     },
     /// Run a hardened opt-in stdio MCP server jailed to a profile or local root
     Mcp(mcp::McpArgs),
+    /// Generate shell completion scripts (bash, zsh, fish, powershell, elvish)
+    Completions { shell: Shell },
 }
 
 #[tokio::main]
@@ -142,6 +148,7 @@ async fn main() -> ExitCode {
             parallel,
             bandwidth,
             excludes,
+            max_delete,
         } => {
             sync_cmd::run(
                 &src,
@@ -152,6 +159,7 @@ async fn main() -> ExitCode {
                 parallel,
                 bandwidth.as_deref(),
                 excludes,
+                max_delete,
             )
             .await
         }
@@ -161,6 +169,11 @@ async fn main() -> ExitCode {
             parallel,
         } => bench::run(files, size_kb, parallel).await,
         Commands::Mcp(args) => mcp::run(args).await,
+        Commands::Completions { shell } => {
+            let mut cmd = Cli::command();
+            generate(shell, &mut cmd, "fery", &mut std::io::stdout());
+            Ok(())
+        }
     };
 
     match result {

@@ -1,7 +1,7 @@
 //! `fery sync` command handler with `--bandwidth` throttling and `--exclude` glob filters.
 
 use super::fs::{parse_bandwidth_limit, resolve_backend};
-use fery_core::Result;
+use fery_core::{FeryError, Result};
 use fery_transfer::{SyncAction, SyncEngine, SyncOptions};
 
 #[allow(clippy::too_many_arguments)]
@@ -14,6 +14,7 @@ pub async fn run(
     parallel: usize,
     bandwidth: Option<&str>,
     excludes: Vec<String>,
+    max_delete: Option<usize>,
 ) -> Result<()> {
     let max_bytes_per_sec = bandwidth.map(parse_bandwidth_limit).transpose()?;
     let (src_backend, src_path) = resolve_backend(src_raw).await?;
@@ -51,6 +52,17 @@ pub async fn run(
             SyncAction::DeleteExtra => "-",
         };
         println!("  {tag} {}", item.rel_path);
+    }
+
+    if let Some(limit) = max_delete
+        && del > limit
+    {
+        if apply {
+            return Err(FeryError::Unsupported(format!(
+                "sync aborted before transfer: planned delete count ({del}) exceeds --max-delete ({limit})"
+            )));
+        }
+        eprintln!("warning: planned delete count ({del}) exceeds --max-delete ({limit})");
     }
 
     if !apply {

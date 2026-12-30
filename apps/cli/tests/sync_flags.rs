@@ -79,3 +79,55 @@ fn sync_rejects_invalid_bandwidth_flag() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("bandwidth"), "stderr: {stderr}");
 }
+
+#[test]
+fn sync_max_delete_aborts_before_upload_or_delete() {
+    let dir = tempdir().expect("tempdir");
+    let src = dir.path().join("src");
+    let dst = dir.path().join("dst");
+    std::fs::create_dir_all(&src).expect("mkdir src");
+    std::fs::create_dir_all(&dst).expect("mkdir dst");
+    std::fs::write(src.join("new.txt"), b"should-not-upload").expect("write new");
+    for name in ["old1.txt", "old2.txt", "old3.txt"] {
+        std::fs::write(dst.join(name), b"keep").expect("write old");
+    }
+
+    let output = Command::new(fery_bin())
+        .args([
+            "sync",
+            src.to_str().expect("src str"),
+            dst.to_str().expect("dst str"),
+            "--apply",
+            "--delete",
+            "--max-delete",
+            "1",
+        ])
+        .output()
+        .expect("run fery sync max-delete");
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("--max-delete"), "stderr: {stderr}");
+    // Strict tripwire: neither uploads nor deletes occurred.
+    assert!(!dst.join("new.txt").exists());
+    for name in ["old1.txt", "old2.txt", "old3.txt"] {
+        assert!(dst.join(name).exists(), "{name} should have survived");
+    }
+}
+
+#[test]
+fn completions_generates_powershell_and_bash() {
+    for shell in ["powershell", "bash"] {
+        let output = Command::new(fery_bin())
+            .args(["completions", shell])
+            .output()
+            .expect("run fery completions");
+        assert!(
+            output.status.success(),
+            "completions {shell} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("fery"), "stdout missing fery for {shell}");
+        assert!(stdout.contains("sync"), "stdout missing sync for {shell}");
+    }
+}

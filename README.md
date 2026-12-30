@@ -188,6 +188,9 @@ fery bench --files 200 --size-kb 64 --parallel 8
 
 # Opt-in hardened stdio MCP server (read-only by default; see docs/MCP.md)
 fery mcp --profile r2-assets --prefix public
+
+# Shell completions (bash, zsh, fish, powershell, elvish)
+fery completions powershell > fery.ps1
 ```
 
 ---
