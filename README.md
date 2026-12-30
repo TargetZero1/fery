@@ -121,7 +121,7 @@ Every screenshot is captured straight from the compiled **Fery** GPUI desktop bi
 
 ## Speed and footprint
 
-Measured end-to-end (full process spawn + disk I/O, median of 3 runs) on Windows x64 (`v0.7.0` `--release`, `fery.exe` **9.73 MB**, up from 9.63 MB in `v0.6.0` after adding `clap_complete`, glob filtering, and sync flags) via [`docs/bench.ps1`](docs/bench.ps1) (raw output in [`docs/bench_results.json`](docs/bench_results.json)):
+Measured end-to-end (full process spawn + disk I/O, median of 3 runs) on Windows x64 (`v0.8.0` `--release`, `fery.exe` **9.73 MB**, `+4 KB` vs `v0.7.0`) via [`docs/bench.ps1`](docs/bench.ps1) (raw output in [`docs/bench_results.json`](docs/bench_results.json)):
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/TargetZero1/fery/main/docs/speed.gif" alt="Animated Fery CLI benchmark chart" width="100%">
@@ -129,20 +129,20 @@ Measured end-to-end (full process spawn + disk I/O, median of 3 runs) on Windows
 
 | Operation | Median (ms) | Runs (ms) |
 | :--- | :---: | :---: |
-| Shell completions (`powershell`) | **15.6 ms** | 15.3, 16.5, 15.6 |
-| Import AWS/R2 config (dry-run) | **17.2 ms** | 17.2, 16.3, 19.0 |
-| Import FileZilla XML (strip passwords) | **20.8 ms** | 20.8, 20.7, 31.8 |
-| Import SSH config (dry-run) | **21.5 ms** | 21.5, 19.3, 30.7 |
-| List 50-file directory | **23.5 ms** | 23.1, 37.7, 23.5 |
-| MCP `tools/list` (stateless `2026-07-28`) | **25.4 ms** | 31.0, 25.1, 25.4 |
-| Sync diff 50 vs 10 `--exclude` globs | **50.5 ms** | 50.5, 44.9, 56.2 |
-| Sync diff 50 vs 10 files (BLAKE3) | **52.1 ms** | 52.1, 53.7, 46.4 |
-| Copy 50×64 KiB `parallel=8` (BLAKE3) | **137.0 ms** | 133.8, 141.4, 137.0 |
-| Copy 50×64 KiB `--bandwidth 4M --checkpoint` | **591.2 ms** | 594.6, 585.1, 591.2 |
-| Bench 200×64 KiB `parallel=1` (BLAKE3) | **3,252.3 ms** | 4618.1, 3252.3, 2512.2 |
-| Bench 200×64 KiB `parallel=8` (BLAKE3) | **736.3 ms** | 737.0, 710.3, 736.3 |
+| Shell completions (`powershell`) | **15.8 ms** | 15.6, 18.2, 15.8 |
+| Import SSH config (dry-run) | **16.5 ms** | 20.1, 16.5, 15.9 |
+| List 50-file directory | **18.5 ms** | 17.5, 18.9, 18.5 |
+| Import AWS/R2 config (dry-run) | **18.7 ms** | 18.7, 17.1, 20.1 |
+| Import FileZilla XML (strip passwords) | **18.9 ms** | 18.2, 19.5, 18.9 |
+| MCP `tools/list` (stateless `2026-07-28`) | **24.5 ms** | 22.6, 24.5, 24.7 |
+| Sync diff 50 vs 10 `--exclude` globs | **46.6 ms** | 46.1, 51.6, 46.6 |
+| Sync diff 50 vs 10 files (BLAKE3) | **53.1 ms** | 53.1, 53.8, 49.2 |
+| Copy 50×64 KiB `parallel=8` (BLAKE3) | **132.2 ms** | 134.6, 129.4, 132.2 |
+| Copy 50×64 KiB `--bandwidth 4M --checkpoint` | **583.6 ms** | 583.6, 579.5, 596.6 |
+| Bench 200×64 KiB `parallel=1` (BLAKE3) | **3,197.8 ms** | 3459.8, 3197.8, 3088.7 |
+| Bench 200×64 KiB `parallel=8` (BLAKE3) | **713.6 ms** | 710.5, 713.6, 728.3 |
 
-On this local disk test, `parallel=8` cuts the 200×64 KiB BLAKE3-verified transfer time by **4.42×** compared to `parallel=1`. Remote SFTP/FTPS/S3 latency benefits even more from overlapping requests.
+On this local disk test, `parallel=8` cuts the 200×64 KiB BLAKE3-verified transfer time by **4.48×** compared to `parallel=1`. Remote SFTP/FTPS/S3 latency benefits even more from overlapping requests.
 
 ### UI framework spike (Phase 1 — 100,000 × 2 entries)
 

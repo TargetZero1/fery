@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- Refreshed `docs/bench_results.json`, `docs/images/fery-banner.png`, `docs/social.png`, `docs/speed.gif`, `README.md`, and `docs/LAUNCH.md` with live `v0.8.0` metrics (`9.73 MB` CLI binary, `4.48×` `parallel=8` speedup).
+
 ## [0.8.0] - 2026-12-30
 
 ### Added

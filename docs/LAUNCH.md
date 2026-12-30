@@ -23,15 +23,15 @@ What it includes:
 - Native GPUI `0.3.x` desktop app (`~204 ms` warm start, `~98 MB` RAM with 200k rows loaded in our Phase 1 spike).
 - Workspace-wide `unsafe_code = "forbid"` across 9 Rust 2024 crates (`fery-core`, `fery-import`, `fery-cloud`, `fery-sftp`, `fery-ftps`, `fery-transfer`, `fery-mcp`, `fery-cli`, `fery-desktop`).
 - Zero plaintext passwords on disk: profiles keep only `AuthRef` handles (SSH key paths, env vars, or native OS keychain via `keyring`), and FileZilla XML imports strip embedded `<Pass>` tags with a warning.
-- Dual-pane multi-select, batch drag/copy/delete, clickable breadcrumbs, `Ctrl+L` path jump, `F2` inline file and folder rename, delta sync diff (`Ctrl+D`), Quick Look (`Space`/`Enter`), Edit-on-Save (`Ctrl+E`), SSH command runner (`Ctrl+Shift+T`), persistent transfer history, and a New Profile "Test Connection" button.
-- An optional hardened stdio MCP server (`fery mcp`) for coding agents: read-only by default, requires `--root` or `--profile`, enforces segment-boundary and symlink/dangling-symlink `PathJail`, scrubs common secrets, caps output sizes, and never exposes a delete tool.
+- Dual-pane multi-select, batch drag/copy/delete, clickable breadcrumbs, `Ctrl+L` path jump, `F2` inline file and folder rename, delta sync diff (`Ctrl+D`) with exclude globs and a max-delete safety cap, Quick Look (`Space`/`Enter`), Edit-on-Save (`Ctrl+E`), SSH command runner (`Ctrl+Shift+T`), persistent transfer history, and a New Profile "Test Connection" button.
+- An optional hardened stdio MCP server (`fery mcp`) for coding agents: read-only by default, requires `--root` or `--profile`, enforces segment-boundary and symlink/dangling-symlink `PathJail`, bounded `exclude` globs, scrubs common secrets, caps output sizes, and never exposes a delete tool.
 
-Reproducible CLI benchmarks on Windows x64 (`v0.7.0` `fery.exe`, 9.73 MB, median of 3 runs via `docs/bench.ps1`):
-- `fery completions powershell`: 15.6 ms
-- `fery mcp` stateless `tools/list` round-trip: 25.4 ms
-- `fery sync` diff (50 vs 10 files, BLAKE3): 52.1 ms (50.5 ms with `--exclude` globs)
-- `fery cp` 50x64 KiB `parallel=8`: 137.0 ms (591.2 ms with `--bandwidth 4M --checkpoint`)
-- `fery bench` 200x64 KiB BLAKE3: 3,252.3 ms (`parallel=1`) vs 736.3 ms (`parallel=8`)
+Reproducible CLI benchmarks on Windows x64 (`v0.8.0` `fery.exe`, 9.73 MB, median of 3 runs via `docs/bench.ps1`):
+- `fery completions powershell`: 15.8 ms
+- `fery mcp` stateless `tools/list` round-trip: 24.5 ms
+- `fery sync` diff (50 vs 10 files, BLAKE3): 53.1 ms (46.6 ms with `--exclude` globs)
+- `fery cp` 50x64 KiB `parallel=8`: 132.2 ms (583.6 ms with `--bandwidth 4M --checkpoint`)
+- `fery bench` 200x64 KiB BLAKE3: 3,197.8 ms (`parallel=1`) vs 713.6 ms (`parallel=8`)
 
 What it does not do yet:
 - Implicit FTPS (port 990) is not enabled by default; explicit FTPS (`AUTH TLS` + `PROT P`) is supported via `suppaftp` + `tokio-rustls-ring` with TLS session reuse.

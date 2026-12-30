@@ -1,6 +1,6 @@
 {
-    "timestamp_utc":  "2026-12-30T08:12:20Z",
-    "version":  "fery 0.7.0",
+    "timestamp_utc":  "2026-12-30T14:01:49Z",
+    "version":  "fery 0.8.0",
     "binary":  "fery.exe",
     "binary_mb":  9.73,
     "platform":  "windows-x64",
@@ -8,63 +8,63 @@
     "results":  [
                     {
                         "Operation":  "Import SSH config (dry-run)",
-                        "MedianMs":  21.5,
-                        "RunsMs":  "21.5, 19.3, 30.7"
+                        "MedianMs":  16.5,
+                        "RunsMs":  "20.1, 16.5, 15.9"
                     },
                     {
                         "Operation":  "Import AWS/R2 config (dry-run)",
-                        "MedianMs":  17.2,
-                        "RunsMs":  "17.2, 16.3, 19"
+                        "MedianMs":  18.7,
+                        "RunsMs":  "18.7, 17.1, 20.1"
                     },
                     {
                         "Operation":  "Import FileZilla XML (strip passwords)",
-                        "MedianMs":  20.8,
-                        "RunsMs":  "20.8, 20.7, 31.8"
+                        "MedianMs":  18.9,
+                        "RunsMs":  "18.2, 19.5, 18.9"
                     },
                     {
                         "Operation":  "List 50-file directory",
-                        "MedianMs":  23.5,
-                        "RunsMs":  "23.1, 37.7, 23.5"
+                        "MedianMs":  18.5,
+                        "RunsMs":  "17.5, 18.9, 18.5"
                     },
                     {
                         "Operation":  "MCP tools/list (stateless 2026-07-28)",
-                        "MedianMs":  25.4,
-                        "RunsMs":  "31, 25.1, 25.4"
+                        "MedianMs":  24.5,
+                        "RunsMs":  "22.6, 24.5, 24.7"
                     },
                     {
                         "Operation":  "Sync diff 50 vs 10 files (BLAKE3)",
-                        "MedianMs":  52.1,
-                        "RunsMs":  "52.1, 53.7, 46.4"
+                        "MedianMs":  53.1,
+                        "RunsMs":  "53.1, 53.8, 49.2"
                     },
                     {
                         "Operation":  "Sync diff 50 vs 10 --exclude globs",
-                        "MedianMs":  50.5,
-                        "RunsMs":  "50.5, 44.9, 56.2"
+                        "MedianMs":  46.6,
+                        "RunsMs":  "46.1, 51.6, 46.6"
                     },
                     {
                         "Operation":  "Shell completions (powershell)",
-                        "MedianMs":  15.6,
-                        "RunsMs":  "15.3, 16.5, 15.6"
+                        "MedianMs":  15.8,
+                        "RunsMs":  "15.6, 18.2, 15.8"
                     },
                     {
                         "Operation":  "Copy 50x64 KiB parallel=8 (BLAKE3)",
-                        "MedianMs":  137,
-                        "RunsMs":  "133.8, 141.4, 137"
+                        "MedianMs":  132.2,
+                        "RunsMs":  "134.6, 129.4, 132.2"
                     },
                     {
                         "Operation":  "Copy 50x64 KiB --bandwidth 4M --checkpoint",
-                        "MedianMs":  591.2,
-                        "RunsMs":  "594.6, 585.1, 591.2"
+                        "MedianMs":  583.6,
+                        "RunsMs":  "583.6, 579.5, 596.6"
                     },
                     {
                         "Operation":  "Bench 200x64 KiB parallel=1 (BLAKE3)",
-                        "MedianMs":  3252.3,
-                        "RunsMs":  "4618.1, 3252.3, 2512.2"
+                        "MedianMs":  3197.8,
+                        "RunsMs":  "3459.8, 3197.8, 3088.7"
                     },
                     {
                         "Operation":  "Bench 200x64 KiB parallel=8 (BLAKE3)",
-                        "MedianMs":  736.3,
-                        "RunsMs":  "737, 710.3, 736.3"
+                        "MedianMs":  713.6,
+                        "RunsMs":  "710.5, 713.6, 728.3"
                     }
                 ]
 }
