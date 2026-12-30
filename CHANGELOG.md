@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **CLI `fery sync --max-delete-size <SIZE>` (`fery-transfer`, `apps/cli`):** Added `SyncPlan::delete_bytes()` and a shared `parse_byte_size` helper (`B`, `K`/`KiB`, `M`/`MiB`, `G`/`GiB`, `T`/`TiB`; bare integer = `KiB`, matching `rclone --max-delete-size`). Warns on dry-run and aborts before any upload or delete when planned deletions exceed the byte cap (`0` strictly blocks even empty 0-byte deletions).
+
 ### Changed
 - Refreshed `docs/bench_results.json`, `docs/images/fery-banner.png`, `docs/social.png`, `docs/speed.gif`, `README.md`, and `docs/LAUNCH.md` with live `v0.8.0` metrics (`9.73 MB` CLI binary, `4.48×` `parallel=8` speedup).
 

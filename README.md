@@ -183,7 +183,7 @@ fery ls ./dist
 fery cp ./dist profile://r2-assets/releases --parallel 8 --verify
 fery cp ./dist profile://r2-assets/releases --bandwidth 10M --checkpoint ./copy.ckpt.json --verify
 fery sync ./dist profile://r2-assets/releases --verify
-fery sync ./dist profile://r2-assets/releases --apply --delete --verify --bandwidth 10M --exclude "*.log" --exclude node_modules
+fery sync ./dist profile://r2-assets/releases --apply --delete --verify --bandwidth 10M --exclude "*.log" --exclude node_modules --max-delete 10 --max-delete-size 50M
 
 # Self-contained BLAKE3-verified parallel transfer benchmark
 fery bench --files 200 --size-kb 64 --parallel 8

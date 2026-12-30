@@ -115,6 +115,57 @@ fn sync_max_delete_aborts_before_upload_or_delete() {
 }
 
 #[test]
+fn sync_max_delete_size_aborts_before_upload_or_delete() {
+    let dir = tempdir().expect("tempdir");
+    let src = dir.path().join("src");
+    let dst = dir.path().join("dst");
+    std::fs::create_dir_all(&src).expect("mkdir src");
+    std::fs::create_dir_all(&dst).expect("mkdir dst");
+    std::fs::write(src.join("new.txt"), b"should-not-upload").expect("write new");
+    std::fs::write(dst.join("big.bin"), vec![b'x'; 3072]).expect("write big");
+
+    let over = Command::new(fery_bin())
+        .args([
+            "sync",
+            src.to_str().expect("src str"),
+            dst.to_str().expect("dst str"),
+            "--apply",
+            "--delete",
+            "--max-delete-size",
+            "2K",
+        ])
+        .output()
+        .expect("run fery sync max-delete-size");
+    assert!(!over.status.success());
+    let stderr = String::from_utf8_lossy(&over.stderr);
+    assert!(stderr.contains("--max-delete-size"), "stderr: {stderr}");
+    assert!(!dst.join("new.txt").exists());
+    assert!(dst.join("big.bin").exists());
+
+    // Zero cap must also block deleting an empty 0-byte file.
+    let zero_dir = tempdir().expect("zero tempdir");
+    let zsrc = zero_dir.path().join("src");
+    let zdst = zero_dir.path().join("dst");
+    std::fs::create_dir_all(&zsrc).expect("mkdir zsrc");
+    std::fs::create_dir_all(&zdst).expect("mkdir zdst");
+    std::fs::write(zdst.join("empty.txt"), b"").expect("write empty");
+    let zero_out = Command::new(fery_bin())
+        .args([
+            "sync",
+            zsrc.to_str().expect("zsrc str"),
+            zdst.to_str().expect("zdst str"),
+            "--apply",
+            "--delete",
+            "--max-delete-size",
+            "0",
+        ])
+        .output()
+        .expect("run fery sync max-delete-size 0");
+    assert!(!zero_out.status.success());
+    assert!(zdst.join("empty.txt").exists());
+}
+
+#[test]
 fn completions_generates_powershell_and_bash() {
     for shell in ["powershell", "bash"] {
         let output = Command::new(fery_bin())

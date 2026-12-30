@@ -60,11 +60,22 @@ pub async fn rm(raw: &str) -> Result<()> {
 ///
 /// Bare integers default to `KiB/s`, matching `rclone --bwlimit`.
 pub fn parse_bandwidth_limit(raw: &str) -> Result<u64> {
+    parse_byte_size(raw, "bandwidth limit", false)
+}
+
+/// Parse a human-friendly byte size limit (e.g. `0`, `512K`, `10M`, `2G`, `1T`).
+///
+/// Bare integers default to `KiB`, matching `rclone --max-delete-size`.
+pub fn parse_size_limit(raw: &str) -> Result<u64> {
+    parse_byte_size(raw, "size limit", true)
+}
+
+fn parse_byte_size(raw: &str, label: &str, allow_zero: bool) -> Result<u64> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Err(FeryError::InvalidUri {
             uri: raw.to_string(),
-            reason: "bandwidth limit cannot be empty".into(),
+            reason: format!("{label} cannot be empty"),
         });
     }
     let digit_end = trimmed
@@ -74,17 +85,17 @@ pub fn parse_bandwidth_limit(raw: &str) -> Result<u64> {
     if digits.is_empty() {
         return Err(FeryError::InvalidUri {
             uri: raw.to_string(),
-            reason: "bandwidth limit must start with a positive integer (e.g. 512K, 2M, 1G)".into(),
+            reason: format!("{label} must start with an integer (e.g. 512K, 2M, 1G)"),
         });
     }
     let value = digits.parse::<u64>().map_err(|_| FeryError::InvalidUri {
         uri: raw.to_string(),
-        reason: "bandwidth limit number overflows u64".into(),
+        reason: format!("{label} number overflows u64"),
     })?;
-    if value == 0 {
+    if !allow_zero && value == 0 {
         return Err(FeryError::InvalidUri {
             uri: raw.to_string(),
-            reason: "bandwidth limit must be greater than zero".into(),
+            reason: format!("{label} must be greater than zero"),
         });
     }
     let mult: u64 = match suffix.trim().to_ascii_lowercase().as_str() {
@@ -92,10 +103,11 @@ pub fn parse_bandwidth_limit(raw: &str) -> Result<u64> {
         "" | "k" | "ki" | "kb" | "kib" => 1024,
         "m" | "mi" | "mb" | "mib" => 1024 * 1024,
         "g" | "gi" | "gb" | "gib" => 1024 * 1024 * 1024,
+        "t" | "ti" | "tb" | "tib" => 1024_u64 * 1024 * 1024 * 1024,
         other => {
             return Err(FeryError::InvalidUri {
                 uri: raw.to_string(),
-                reason: format!("unsupported bandwidth suffix '{other}' (use B, K, M, or G)"),
+                reason: format!("unsupported {label} suffix '{other}' (use B, K, M, G, or T)"),
             });
         }
     };
@@ -103,7 +115,7 @@ pub fn parse_bandwidth_limit(raw: &str) -> Result<u64> {
         .checked_mul(mult)
         .ok_or_else(|| FeryError::InvalidUri {
             uri: raw.to_string(),
-            reason: "bandwidth limit overflows bytes/sec range".into(),
+            reason: format!("{label} overflows byte range"),
         })
 }
 
@@ -414,5 +426,15 @@ mod tests {
                 "expected rejection for {bad:?}"
             );
         }
+    }
+
+    #[test]
+    fn parse_size_limit_accepts_zero_and_t_suffix() {
+        assert_eq!(parse_size_limit("0").unwrap(), 0);
+        assert_eq!(parse_size_limit("0B").unwrap(), 0);
+        assert_eq!(parse_size_limit("2K").unwrap(), 2048);
+        assert_eq!(parse_size_limit("1T").unwrap(), 1024_u64.pow(4));
+        assert!(parse_size_limit("-1K").is_err());
+        assert!(parse_size_limit("5X").is_err());
     }
 }

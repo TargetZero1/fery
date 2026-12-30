@@ -56,6 +56,14 @@ impl SyncPlan {
             .map(|i| i.src_size)
             .sum()
     }
+
+    pub fn delete_bytes(&self) -> u64 {
+        self.items
+            .iter()
+            .filter(|i| i.action == SyncAction::DeleteExtra)
+            .filter_map(|i| i.dst_size)
+            .sum()
+    }
 }
 
 #[derive(Debug, Clone)]

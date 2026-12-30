@@ -80,6 +80,9 @@ enum Commands {
         /// Abort before applying if planned deletions exceed N
         #[arg(long, value_name = "N")]
         max_delete: Option<usize>,
+        /// Abort before applying if planned deletions exceed SIZE (e.g. 0, 512K, 50M; bare number = KiB)
+        #[arg(long, value_name = "SIZE")]
+        max_delete_size: Option<String>,
     },
     /// Run a self-contained parallel transfer benchmark with BLAKE3 verification
     Bench {
@@ -149,6 +152,7 @@ async fn main() -> ExitCode {
             bandwidth,
             excludes,
             max_delete,
+            max_delete_size,
         } => {
             sync_cmd::run(
                 &src,
@@ -160,6 +164,7 @@ async fn main() -> ExitCode {
                 bandwidth.as_deref(),
                 excludes,
                 max_delete,
+                max_delete_size.as_deref(),
             )
             .await
         }
