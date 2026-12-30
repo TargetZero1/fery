@@ -1,4 +1,5 @@
 use crate::control::TransferControl;
+use crate::glob::matches_any_exclude;
 use crate::hash::blake3_hex;
 use crate::throttle::BandwidthLimiter;
 use fery_core::{
@@ -64,6 +65,7 @@ pub struct SyncOptions {
     pub concurrency: usize,
     pub verify_integrity: bool,
     pub max_bytes_per_sec: Option<u64>,
+    pub excludes: Vec<String>,
 }
 
 impl Default for SyncOptions {
@@ -74,6 +76,7 @@ impl Default for SyncOptions {
             concurrency: 8,
             verify_integrity: false,
             max_bytes_per_sec: None,
+            excludes: Vec::new(),
         }
     }
 }
@@ -90,8 +93,14 @@ impl SyncEngine {
     ) -> Result<SyncPlan> {
         let norm_src = norm_root(src_root);
         let norm_dst = norm_root(dst_root);
-        let src_map = walk_files(src, &norm_src).await?;
-        let dst_map = walk_files(dst, &norm_dst).await.unwrap_or_default();
+        let mut src_map = walk_files(src, &norm_src).await?;
+        let mut dst_map = walk_files(dst, &norm_dst).await.unwrap_or_default();
+
+        // Excluded entries are omitted from both sides so `--delete` never removes excluded files.
+        if !opts.excludes.is_empty() {
+            src_map.retain(|rel, _| !matches_any_exclude(rel, &opts.excludes));
+            dst_map.retain(|rel, _| !matches_any_exclude(rel, &opts.excludes));
+        }
 
         let mut items = Vec::new();
         for (rel, (src_path, src_size)) in &src_map {

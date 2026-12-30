@@ -1,0 +1,81 @@
+use std::process::Command;
+use tempfile::tempdir;
+
+fn fery_bin() -> &'static str {
+    env!("CARGO_BIN_EXE_fery")
+}
+
+#[test]
+fn sync_excludes_skip_uploads_and_protect_destination_from_delete() {
+    let dir = tempdir().expect("tempdir");
+    let src = dir.path().join("src");
+    let dst = dir.path().join("dst");
+    std::fs::create_dir_all(src.join("node_modules")).expect("mkdir nm");
+    std::fs::create_dir_all(&dst).expect("mkdir dst");
+
+    std::fs::write(src.join("keep.txt"), b"keep-data").expect("write keep");
+    std::fs::write(src.join("debug.log"), b"log-data").expect("write log");
+    std::fs::write(src.join("node_modules/pkg.js"), b"pkg").expect("write pkg");
+
+    std::fs::write(dst.join("stale.txt"), b"delete-me").expect("write stale");
+    std::fs::write(dst.join("backup.bak"), b"protect-me").expect("write bak");
+
+    let output = Command::new(fery_bin())
+        .args([
+            "sync",
+            src.to_str().expect("src str"),
+            dst.to_str().expect("dst str"),
+            "--apply",
+            "--delete",
+            "--verify",
+            "--bandwidth",
+            "2M",
+            "--exclude",
+            "*.log",
+            "--exclude",
+            "node_modules",
+            "--exclude",
+            "*.bak",
+        ])
+        .output()
+        .expect("run fery sync");
+
+    assert!(
+        output.status.success(),
+        "fery sync failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("[BLAKE3 verified]"), "stdout: {stdout}");
+
+    assert_eq!(std::fs::read(dst.join("keep.txt")).unwrap(), b"keep-data");
+    assert!(!dst.join("debug.log").exists());
+    assert!(!dst.join("node_modules/pkg.js").exists());
+    assert!(!dst.join("stale.txt").exists());
+    assert_eq!(
+        std::fs::read(dst.join("backup.bak")).unwrap(),
+        b"protect-me"
+    );
+}
+
+#[test]
+fn sync_rejects_invalid_bandwidth_flag() {
+    let dir = tempdir().expect("tempdir");
+    let src = dir.path().join("src");
+    let dst = dir.path().join("dst");
+    std::fs::create_dir_all(&src).expect("mkdir src");
+
+    let output = Command::new(fery_bin())
+        .args([
+            "sync",
+            src.to_str().expect("src str"),
+            dst.to_str().expect("dst str"),
+            "--bandwidth",
+            "0M",
+        ])
+        .output()
+        .expect("run fery sync bad bw");
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("bandwidth"), "stderr: {stderr}");
+}

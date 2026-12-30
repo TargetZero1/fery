@@ -282,6 +282,7 @@ impl FeryApp {
             concurrency: self.settings.clamped_concurrency(),
             verify_integrity: self.settings.verify_blake3,
             max_bytes_per_sec: None,
+            excludes: Vec::new(),
         };
         cx.notify();
 
@@ -320,6 +321,7 @@ impl FeryApp {
             concurrency: self.settings.clamped_concurrency(),
             verify_integrity: self.settings.verify_blake3,
             max_bytes_per_sec: self.settings.bandwidth_limit_bytes_per_sec(),
+            excludes: Vec::new(),
         };
         self.modal = ActiveModal::None;
         self.status_banner = "Applying sync diff...".to_string();

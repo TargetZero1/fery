@@ -3,7 +3,7 @@
 mod commands;
 
 use clap::{Parser, Subcommand};
-use commands::{bench, fs, import, mcp, profiles};
+use commands::{bench, fs, import, mcp, profiles, sync_cmd};
 use fery_core::Result;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -70,6 +70,12 @@ enum Commands {
         verify: bool,
         #[arg(long, default_value_t = 8)]
         parallel: usize,
+        /// Aggregate rate limit in bytes/sec (e.g. 512K, 2M, 1G; bare number = KiB/s)
+        #[arg(long, value_name = "RATE")]
+        bandwidth: Option<String>,
+        /// Exclude relative paths or names matching a glob (repeatable, e.g. --exclude "*.log")
+        #[arg(long = "exclude", value_name = "GLOB")]
+        excludes: Vec<String>,
     },
     /// Run a self-contained parallel transfer benchmark with BLAKE3 verification
     Bench {
@@ -134,7 +140,21 @@ async fn main() -> ExitCode {
             delete,
             verify,
             parallel,
-        } => fs::sync(&src, &dst, apply, delete, verify, parallel).await,
+            bandwidth,
+            excludes,
+        } => {
+            sync_cmd::run(
+                &src,
+                &dst,
+                apply,
+                delete,
+                verify,
+                parallel,
+                bandwidth.as_deref(),
+                excludes,
+            )
+            .await
+        }
         Commands::Bench {
             files,
             size_kb,

@@ -7,7 +7,7 @@ use fery_core::{
 };
 use fery_ftps::{FtpsBackend, FtpsConfig};
 use fery_sftp::{HostKeyPolicy, SftpAuth, SftpBackend, SftpConfig};
-use fery_transfer::{SyncAction, SyncEngine, SyncOptions, TransferEngine, TransferOptions};
+use fery_transfer::{TransferEngine, TransferOptions};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -149,72 +149,7 @@ pub async fn cp(
     Ok(())
 }
 
-pub async fn sync(
-    src_raw: &str,
-    dst_raw: &str,
-    apply: bool,
-    delete: bool,
-    verify: bool,
-    parallel: usize,
-) -> Result<()> {
-    let (src_backend, src_path) = resolve_backend(src_raw).await?;
-    let (dst_backend, dst_path) = resolve_backend(dst_raw).await?;
-    let opts = SyncOptions {
-        verify_hash: verify,
-        delete_extra: delete,
-        concurrency: parallel,
-        verify_integrity: verify,
-        max_bytes_per_sec: None,
-    };
-
-    let plan = SyncEngine::diff(
-        src_backend.as_ref(),
-        &src_path,
-        dst_backend.as_ref(),
-        &dst_path,
-        &opts,
-    )
-    .await?;
-    let (up, upd, skip, del) = plan.counts();
-    println!(
-        "Sync plan: +{up} upload, ~{upd} update, ={skip} skip, -{del} delete ({} bytes)",
-        plan.transfer_bytes()
-    );
-    for item in &plan.items {
-        if item.action == SyncAction::Skip {
-            continue;
-        }
-        let tag = match item.action {
-            SyncAction::Upload => "+",
-            SyncAction::Update => "~",
-            SyncAction::Skip => "=",
-            SyncAction::DeleteExtra => "-",
-        };
-        println!("  {tag} {}", item.rel_path);
-    }
-
-    if !apply {
-        println!("Dry-run only. Re-run with --apply to execute.");
-        return Ok(());
-    }
-
-    let summary = SyncEngine::apply(src_backend, dst_backend, &plan, opts, None, None).await?;
-    println!(
-        "Applied sync: {} file(s) ({} bytes) in {:.1} ms ({:.2} MiB/s){}",
-        summary.files_transferred,
-        summary.bytes_transferred,
-        summary.elapsed.as_secs_f64() * 1000.0,
-        summary.throughput_mib_per_sec(),
-        if summary.verified {
-            " [BLAKE3 verified]"
-        } else {
-            ""
-        }
-    );
-    Ok(())
-}
-
-async fn resolve_backend(raw: &str) -> Result<(Arc<dyn StorageBackend>, String)> {
+pub(super) async fn resolve_backend(raw: &str) -> Result<(Arc<dyn StorageBackend>, String)> {
     let uri = FeryUri::parse(raw)?;
     match uri {
         FeryUri::Local { path } => {
