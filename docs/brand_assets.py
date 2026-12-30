@@ -2,17 +2,18 @@
 
     python docs/brand_assets.py
 
-Outputs (next to this script):
-  - docs/logo.png            (512x512 app icon)
-  - docs/wordmark.png        (dark-theme README header)
-  - docs/wordmark-light.png  (light-theme README header)
-  - docs/social.png          (1280x640 GitHub Social Preview)
-  - docs/speed.gif           (animated benchmark chart from docs/bench.ps1)
+Outputs:
+  - docs/logo.png                 (512x512 app icon)
+  - docs/wordmark.png             (dark-theme README header)
+  - docs/wordmark-light.png       (light-theme README header)
+  - docs/social.png               (1280x640 GitHub Social Preview)
+  - docs/images/fery-banner.png   (1600x900 release / launch banner)
+  - docs/speed.gif                (animated benchmark chart from docs/bench.ps1)
 """
 
 import json
 import os
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -25,11 +26,14 @@ ACCENT = (59, 130, 246)
 ACCENT_LIGHT = (96, 165, 250)
 CYAN = (56, 189, 248)
 EMERALD = (52, 211, 153)
+EMERALD_BG = (16, 42, 39)
 
 FG_LIGHT = (15, 23, 42)
 MUTED_LIGHT = (71, 85, 105)
 
 BENCH_JSON = os.path.join(DIR, "bench_results.json")
+STUDIO_DARK = os.path.join(DIR, "images", "fery-studio-dark.png")
+BANNER_OUT = os.path.join(DIR, "images", "fery-banner.png")
 
 
 def load_font(candidates, size):
@@ -74,7 +78,9 @@ def draw_icon(size=512):
         d.line((pad, y, s - pad, y), fill=(r, g, b, 255))
 
     mask = Image.new("L", (s, s), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((pad, pad, s - pad, s - pad), radius=rad, fill=255)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (pad, pad, s - pad, s - pad), radius=rad, fill=255
+    )
     bg = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     bg.paste(img, (0, 0), mask)
     ad = ImageDraw.Draw(bg)
@@ -129,12 +135,19 @@ def build_social(path, icon, foot_metrics):
     img = Image.new("RGB", (w, h), BG_DARK)
     d = ImageDraw.Draw(img)
 
-    d.rounded_rectangle((42, 42, w - 42, h - 42), radius=24, fill=CARD_DARK, outline=BORDER_DARK, width=2)
+    d.rounded_rectangle(
+        (42, 42, w - 42, h - 42), radius=24, fill=CARD_DARK, outline=BORDER_DARK, width=2
+    )
     ic = icon.resize((128, 128), Image.Resampling.LANCZOS)
     img.paste(ic, (96, 118), ic)
 
     d.text((254, 102), "Fery", font=font_bold(96), fill=FG_DARK)
-    d.text((258, 232), "Zero-adware dual-pane file transfer studio & CLI in pure Rust.", font=font_reg(28), fill=MUTED_DARK)
+    d.text(
+        (258, 232),
+        "Zero-adware dual-pane file transfer studio & CLI in pure Rust.",
+        font=font_reg(28),
+        fill=MUTED_DARK,
+    )
 
     cards = [
         ("204 ms", "GPUI cold start (warm)", CYAN),
@@ -148,7 +161,13 @@ def build_social(path, icon, foot_metrics):
     sy = 338
     for i, (val, label, col) in enumerate(cards):
         x = sx + i * (cw + gap)
-        d.rounded_rectangle((x, sy, x + cw, sy + 148), radius=14, fill=BG_DARK, outline=BORDER_DARK, width=2)
+        d.rounded_rectangle(
+            (x, sy, x + cw, sy + 148),
+            radius=14,
+            fill=BG_DARK,
+            outline=BORDER_DARK,
+            width=2,
+        )
         d.text((x + 22, sy + 28), val, font=font_bold(42), fill=col)
         d.text((x + 22, sy + 94), label, font=font_reg(18), fill=MUTED_DARK)
 
@@ -156,16 +175,168 @@ def build_social(path, icon, foot_metrics):
     img.save(path, optimize=True)
 
 
+def build_banner(path, icon, screenshot_path, version_label="v0.7.0", cli_mb=9.73):
+    """Build a crisp 1600x900 release/launch banner pairing real UI with key metrics."""
+    w, h = 1600, 900
+    canvas = Image.new("RGBA", (w, h), BG_DARK + (255,))
+
+    # Subtle background dot grid for depth without visual noise.
+    grid = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(grid)
+    for gx in range(36, w, 36):
+        for gy in range(36, h, 36):
+            gd.ellipse((gx, gy, gx + 2, gy + 2), fill=(148, 163, 184, 18))
+    canvas = Image.alpha_composite(canvas, grid)
+
+    # Soft blue/cyan radial glow behind the desktop screenshot frame.
+    glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    gld = ImageDraw.Draw(glow)
+    gld.ellipse((620, 70, 1580, 810), fill=(37, 99, 235, 58))
+    gld.ellipse((860, 180, 1610, 840), fill=(56, 189, 248, 42))
+    glow = glow.filter(ImageFilter.GaussianBlur(95))
+    canvas = Image.alpha_composite(canvas, glow)
+
+    # Subtle outer frame line.
+    frame_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    fd = ImageDraw.Draw(frame_layer)
+    fd.rounded_rectangle(
+        (20, 20, w - 20, h - 20),
+        radius=22,
+        outline=(48, 63, 90, 165),
+        width=2,
+    )
+    canvas = Image.alpha_composite(canvas, frame_layer)
+
+    d = ImageDraw.Draw(canvas)
+
+    # Left column brand lockup.
+    lx = 64
+    ic = icon.resize((84, 84), Image.Resampling.LANCZOS)
+    canvas.paste(ic, (lx, 128), ic)
+
+    title_font = font_bold(76)
+    title_text = "Fery"
+    tx = lx + 104
+    d.text((tx, 118), title_text, font=title_font, fill=FG_DARK)
+
+    # Version / license pill next to Fery wordmark.
+    tw = d.textlength(title_text, font=title_font)
+    pill_font = font_semi(17)
+    pill_text = f"{version_label}  ·  MIT"
+    pw = int(d.textlength(pill_text, font=pill_font)) + 28
+    px0 = int(tx + tw + 22)
+    py0 = 152
+    d.rounded_rectangle(
+        (px0, py0, px0 + pw, py0 + 36),
+        radius=18,
+        fill=EMERALD_BG,
+        outline=(52, 211, 153, 140),
+        width=1,
+    )
+    d.text((px0 + 14, py0 + 6), pill_text, font=pill_font, fill=EMERALD)
+
+    # Headline & subtitle.
+    d.text(
+        (lx, 250),
+        "Fast file transfers.\nZero adware. Zero JVM.",
+        font=font_bold(39),
+        fill=FG_DARK,
+        spacing=8,
+    )
+    d.text(
+        (lx, 378),
+        "Dual-pane desktop studio & CLI in pure safe Rust.\nSFTP · FTPS · S3 · R2 · B2 · MinIO · GCS · Azure · WebDAV",
+        font=font_reg(19),
+        fill=MUTED_DARK,
+        spacing=10,
+    )
+
+    # Compact 2x2 metric cards.
+    cards = [
+        ("204 ms", "GPUI warm start", CYAN),
+        ("98 MB", "Idle RAM · 200k rows", EMERALD),
+        ("0 unsafe", "forbid(unsafe_code)", EMERALD),
+        (f"{cli_mb:.2f} MB", "Single CLI + MCP", ACCENT_LIGHT),
+    ]
+    cw, ch, gap = 262, 102, 18
+    sy = 486
+    for i, (val, label, col) in enumerate(cards):
+        col_i = i % 2
+        row_i = i // 2
+        cx0 = lx + col_i * (cw + gap)
+        cy0 = sy + row_i * (ch + gap)
+        d.rounded_rectangle(
+            (cx0, cy0, cx0 + cw, cy0 + ch),
+            radius=14,
+            fill=CARD_DARK,
+            outline=BORDER_DARK,
+            width=2,
+        )
+        d.text((cx0 + 22, cy0 + 16), val, font=font_bold(34), fill=col)
+        d.text((cx0 + 22, cy0 + 64), label, font=font_reg(17), fill=MUTED_DARK)
+
+    # Bottom subtle repo link.
+    d.text((lx, 754), "github.com/TargetZero1/fery", font=font_semi(19), fill=MUTED_DARK)
+
+    # Right column: real desktop studio screenshot with rounded frame & shadow.
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(screenshot_path):
+        shot = Image.open(screenshot_path).convert("RGBA")
+        target_w = 880
+        target_h = int(round(shot.height * (target_w / shot.width)))
+        shot = shot.resize((target_w, target_h), Image.Resampling.LANCZOS)
+
+        rx = 660
+        ry = int((h - target_h) / 2)
+        rad = 14
+
+        # Layered drop shadow.
+        shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(shadow)
+        sd.rounded_rectangle(
+            (rx + 4, ry + 18, rx + target_w + 4, ry + target_h + 18),
+            radius=rad + 2,
+            fill=(0, 0, 0, 170),
+        )
+        shadow = shadow.filter(ImageFilter.GaussianBlur(28))
+        canvas = Image.alpha_composite(canvas, shadow)
+
+        # Rounded screenshot paste.
+        mask = Image.new("L", (target_w, target_h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle(
+            (0, 0, target_w - 1, target_h - 1), radius=rad, fill=255
+        )
+        canvas.paste(shot, (rx, ry), mask)
+
+        # Crisp border and subtle cyan top edge highlight.
+        overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        od = ImageDraw.Draw(overlay)
+        od.rounded_rectangle(
+            (rx, ry, rx + target_w, ry + target_h),
+            radius=rad,
+            outline=(44, 62, 94, 255),
+            width=2,
+        )
+        od.line(
+            (rx + 26, ry + 1, rx + target_w - 26, ry + 1),
+            fill=(56, 189, 248, 120),
+            width=2,
+        )
+        canvas = Image.alpha_composite(canvas, overlay)
+
+    canvas.convert("RGB").save(path, optimize=True)
+
+
 def ease_out_cubic(t):
     return 1.0 - (1.0 - t) ** 3
 
 
-def build_speed_gif(path, rows, foot):
+def build_speed_gif(path, rows, foot, version_label="v0.7.0"):
     w, h = 920, 480
     max_val = max(v for _, v, _ in rows) * 1.15
     label_x = 42
-    bar_x = 400
-    bar_max_w = 400
+    bar_x = 420
+    bar_max_w = 380
     start_y = 98
     row_h = 44
 
@@ -177,19 +348,39 @@ def build_speed_gif(path, rows, foot):
         img = Image.new("RGB", (w, h), BG_DARK)
         d = ImageDraw.Draw(img)
 
-        d.rounded_rectangle((14, 14, w - 14, h - 14), radius=16, fill=CARD_DARK, outline=BORDER_DARK, width=2)
-        d.text((label_x, 32), "Fery v0.3.0 — Real Windows x64 --release Benchmarks", font=font_bold(24), fill=FG_DARK)
-        d.text((label_x, 66), "Lower is faster (median of 3 runs, full process spawn + disk I/O)", font=font_reg(15), fill=MUTED_DARK)
+        d.rounded_rectangle(
+            (14, 14, w - 14, h - 14),
+            radius=16,
+            fill=CARD_DARK,
+            outline=BORDER_DARK,
+            width=2,
+        )
+        d.text(
+            (label_x, 32),
+            f"Fery {version_label} - Real Windows x64 --release Benchmarks",
+            font=font_bold(24),
+            fill=FG_DARK,
+        )
+        d.text(
+            (label_x, 66),
+            "Lower is faster (median of 3 runs, full process spawn + disk I/O)",
+            font=font_reg(15),
+            fill=MUTED_DARK,
+        )
 
         for idx, (label, val, col) in enumerate(rows):
             y = start_y + idx * row_h
-            d.text((label_x, y + 8), label, font=font_reg(16), fill=FG_DARK)
-            d.rounded_rectangle((bar_x, y + 6, bar_x + bar_max_w, y + 30), radius=6, fill=BG_DARK)
+            d.text((label_x, y + 8), label, font=font_reg(15), fill=FG_DARK)
+            d.rounded_rectangle(
+                (bar_x, y + 6, bar_x + bar_max_w, y + 30), radius=6, fill=BG_DARK
+            )
             bw = max(6, int(bar_max_w * (val / max_val) * eased))
-            d.rounded_rectangle((bar_x, y + 6, bar_x + bw, y + 30), radius=6, fill=col)
-            d.text((bar_x + bar_max_w + 14, y + 7), f"{val * eased:.1f} ms", font=font_semi(16), fill=col)
+            d.rounded_rectangle(
+                (bar_x, y + 6, bar_x + bw, y + 30), radius=6, fill=col
+            )
+            d.text((bar_x + bar_max_w + 14, y + 7), f"{val * eased:.1f} ms", font=font_semi(15), fill=col)
 
-        fy = h - 56
+        fy = h - 54
         for i, line in enumerate(foot):
             d.text((label_x, fy + i * 18), line, font=font_reg(13), fill=MUTED_DARK)
 
@@ -206,36 +397,85 @@ def build_speed_gif(path, rows, foot):
     )
 
 
+def pick_headline_rows(results):
+    wanted = [
+        ("Shell completions (powershell)", CYAN),
+        ("Import AWS/R2 config (dry-run)", CYAN),
+        ("Import FileZilla XML (strip passwords)", CYAN),
+        ("List 50-file directory", ACCENT_LIGHT),
+        ("MCP tools/list (stateless 2026-07-28)", ACCENT_LIGHT),
+        ("Sync diff 50 vs 10 --exclude globs", EMERALD),
+        ("Copy 50x64 KiB parallel=8 (BLAKE3)", ACCENT),
+    ]
+    by_op = {r["Operation"]: float(r["MedianMs"]) for r in results}
+    rows = []
+    for label, col in wanted:
+        if label in by_op:
+            rows.append((label, by_op[label], col))
+    if not rows:
+        colors = [CYAN, CYAN, ACCENT_LIGHT, EMERALD, ACCENT]
+        for i, r in enumerate(results[:7]):
+            rows.append((r["Operation"], float(r["MedianMs"]), colors[i % len(colors)]))
+    return rows[:7]
+
+
 def main():
     icon = draw_icon(512)
     icon.save(os.path.join(DIR, "logo.png"), optimize=True)
     build_wordmark(os.path.join(DIR, "wordmark.png"), icon, dark=True)
     build_wordmark(os.path.join(DIR, "wordmark-light.png"), icon, dark=False)
 
+    version_label = "v0.7.0"
+    cli_mb = 9.73
+    social_foot = "v0.7.0  ·  11.9 MB setup  ·  15.4 MB portable  ·  9.73 MB CLI  ·  MIT License"
+    foot = [
+        f"Windows x64 --release · fery.exe {cli_mb:.2f} MB · median of 3 runs (docs/bench.ps1)",
+        "200x64 KiB BLAKE3: 3,252 ms (parallel=1) vs 736 ms (parallel=8, 4.42x faster)",
+    ]
+
     if os.path.exists(BENCH_JSON):
         data = json.load(open(BENCH_JSON, encoding="utf-8"))
-        rows = [(r["label"], float(r["median_ms"]), tuple(r["color"])) for r in data["rows"]]
-        foot = data["foot"]
-        social_foot = data["social_foot"]
+        if "results" in data:
+            raw_ver = str(data.get("version", "fery 0.7.0")).strip()
+            parts = raw_ver.split()
+            ver_num = parts[-1] if parts else "0.7.0"
+            version_label = ver_num if ver_num.startswith("v") else f"v{ver_num}"
+            cli_mb = float(data.get("binary_mb", cli_mb))
+            by_op = {r["Operation"]: float(r["MedianMs"]) for r in data["results"]}
+            rows = pick_headline_rows(data["results"])
+            p1 = by_op.get("Bench 200x64 KiB parallel=1 (BLAKE3)")
+            p8 = by_op.get("Bench 200x64 KiB parallel=8 (BLAKE3)")
+            foot = [
+                f"Windows x64 --release · fery.exe {cli_mb:.2f} MB · median of 3 runs (docs/bench.ps1)"
+            ]
+            if p1 and p8 and p8 > 0:
+                foot.append(
+                    f"200x64 KiB BLAKE3: {p1:,.0f} ms (parallel=1) vs {p8:,.0f} ms (parallel=8, {p1 / p8:.2f}x faster)"
+                )
+            social_foot = (
+                f"{version_label}  ·  11.9 MB setup  ·  15.4 MB portable  ·  {cli_mb:.2f} MB CLI  ·  MIT License"
+            )
+        else:
+            rows = [(r["label"], float(r["median_ms"]), tuple(r["color"])) for r in data["rows"]]
+            foot = data["foot"]
+            social_foot = data["social_foot"]
     else:
         rows = [
-            ("Import SSH config (dry-run)", 12.0, CYAN),
-            ("Import AWS/R2 config (dry-run)", 12.5, CYAN),
-            ("Import FileZilla XML (strip passwords)", 13.0, CYAN),
-            ("List 50-file directory", 14.0, ACCENT_LIGHT),
-            ("Sync diff 50 vs 10 files (BLAKE3)", 28.0, EMERALD),
-            ("Copy 50x64 KiB parallel=8 (BLAKE3)", 110.0, ACCENT),
-            ("Bench 200x64 KiB parallel=8 (BLAKE3)", 350.0, ACCENT),
+            ("Shell completions (powershell)", 15.6, CYAN),
+            ("Import AWS/R2 config (dry-run)", 17.2, CYAN),
+            ("Import FileZilla XML (strip passwords)", 20.8, CYAN),
+            ("List 50-file directory", 23.5, ACCENT_LIGHT),
+            ("MCP tools/list (stateless 2026-07-28)", 25.4, ACCENT_LIGHT),
+            ("Sync diff 50 vs 10 --exclude globs", 50.5, EMERALD),
+            ("Copy 50x64 KiB parallel=8 (BLAKE3)", 137.0, ACCENT),
         ]
-        foot = [
-            "Placeholder timings — run docs/bench.ps1 first to write docs/bench_results.json.",
-            "Binary footprints filled automatically after scripts/build-windows.ps1.",
-        ]
-        social_foot = "github.com/TargetZero1/fery  ·  MIT License  ·  Windows / macOS / Linux"
 
     build_social(os.path.join(DIR, "social.png"), icon, social_foot)
-    build_speed_gif(os.path.join(DIR, "speed.gif"), rows, foot)
-    print("Generated logo.png, wordmark.png, wordmark-light.png, social.png, speed.gif")
+    build_banner(BANNER_OUT, icon, STUDIO_DARK, version_label=version_label, cli_mb=cli_mb)
+    build_speed_gif(os.path.join(DIR, "speed.gif"), rows, foot, version_label=version_label)
+    print(
+        "Generated logo.png, wordmark.png, wordmark-light.png, social.png, images/fery-banner.png, speed.gif"
+    )
 
 
 if __name__ == "__main__":
