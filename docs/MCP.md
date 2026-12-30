@@ -34,10 +34,12 @@ Options:
 | `fery_list` | Always | List entries inside jailed root/prefix (capped) |
 | `fery_stat` | Always | Inspect a single file or directory inside the jail |
 | `fery_read_text` | Always | Bounded UTF-8 preview inside the jail (redacted by default) |
-| `fery_sync_diff` | Always | Read-only dry-run sync diff between jailed paths |
+| `fery_sync_diff` | Always | Read-only dry-run sync diff between jailed paths (optional bounded `exclude` globs) |
 | `fery_mkdir` | `--allow-write` | Create a directory inside the jail |
 | `fery_copy` | `--allow-write` | Copy a regular file (up to 64 MiB) inside the jail |
-| `fery_sync_apply` | `--allow-write` | Apply a delta sync inside the jail (`delete_extra` always false) |
+| `fery_sync_apply` | `--allow-write` | Apply a delta sync inside the jail (optional bounded `exclude` globs; `delete_extra` always false) |
+
+Both `fery_sync_diff` and `fery_sync_apply` accept an optional `exclude` array of glob patterns (`*`, `?`, `**`), capped at **32 patterns** and **128 characters** each. Backslashes, `..` segments, empty strings, and control characters are rejected, and matching uses `fery-transfer`'s linear-time DP matcher.
 
 ## Protocol support
 

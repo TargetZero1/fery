@@ -1,7 +1,7 @@
 //! Opt-in MCP write tool handlers (only callable when `--allow-write` is enabled).
 
 use crate::protocol::CallToolResult;
-use crate::tools::{ToolContext, required_str_arg};
+use crate::tools::{ToolContext, optional_exclude_args, required_str_arg};
 use fery_core::{EntryKind, StorageBackend};
 use fery_transfer::{SyncAction, SyncEngine, SyncOptions};
 use serde_json::{Value, json};
@@ -96,6 +96,7 @@ async fn handle_sync_apply(ctx: &ToolContext<'_>, args: &Value) -> Result<CallTo
         .get("verify_hash")
         .and_then(Value::as_bool)
         .unwrap_or(false);
+    let excludes = optional_exclude_args(args)?;
 
     let src_key = ctx
         .jail
@@ -114,6 +115,7 @@ async fn handle_sync_apply(ctx: &ToolContext<'_>, args: &Value) -> Result<CallTo
         verify_hash,
         delete_extra: false,
         verify_integrity: verify_hash,
+        excludes: excludes.clone(),
         ..SyncOptions::default()
     };
 
@@ -155,6 +157,7 @@ async fn handle_sync_apply(ctx: &ToolContext<'_>, args: &Value) -> Result<CallTo
     Ok(CallToolResult::json_text(&json!({
         "src_path": src_key,
         "dst_path": dst_key,
+        "excludes": excludes,
         "upload": upload,
         "update": update,
         "skip": skip,

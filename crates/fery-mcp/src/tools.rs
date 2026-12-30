@@ -9,6 +9,8 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 
 pub const WRITE_TOOLS: &[&str] = &["fery_mkdir", "fery_copy", "fery_sync_apply"];
+pub const MAX_EXCLUDE_PATTERNS: usize = 32;
+pub const MAX_EXCLUDE_PATTERN_LEN: usize = 128;
 
 /// Return tool schemas exposed under the active write policy.
 ///
@@ -72,7 +74,13 @@ pub fn tool_definitions(allow_write: bool) -> Vec<ToolDefinition> {
                 "properties": {
                     "src_path": { "type": "string", "description": "Relative source directory path inside the jail." },
                     "dst_path": { "type": "string", "description": "Relative destination directory path inside the jail." },
-                    "verify_hash": { "type": "boolean", "description": "Compare BLAKE3 hashes for same-size files." }
+                    "verify_hash": { "type": "boolean", "description": "Compare BLAKE3 hashes for same-size files." },
+                    "exclude": {
+                        "type": "array",
+                        "maxItems": MAX_EXCLUDE_PATTERNS,
+                        "items": { "type": "string", "minLength": 1, "maxLength": MAX_EXCLUDE_PATTERN_LEN },
+                        "description": "Optional exclude glob patterns (linear-time *, ?, **; max 32 items, 128 chars each)."
+                    }
                 },
                 "required": ["src_path", "dst_path"],
                 "additionalProperties": false
@@ -115,7 +123,13 @@ pub fn tool_definitions(allow_write: bool) -> Vec<ToolDefinition> {
                 "properties": {
                     "src_path": { "type": "string" },
                     "dst_path": { "type": "string" },
-                    "verify_hash": { "type": "boolean" }
+                    "verify_hash": { "type": "boolean" },
+                    "exclude": {
+                        "type": "array",
+                        "maxItems": MAX_EXCLUDE_PATTERNS,
+                        "items": { "type": "string", "minLength": 1, "maxLength": MAX_EXCLUDE_PATTERN_LEN },
+                        "description": "Optional exclude glob patterns (linear-time *, ?, **; max 32 items, 128 chars each)."
+                    }
                 },
                 "required": ["src_path", "dst_path"],
                 "additionalProperties": false
@@ -278,6 +292,7 @@ async fn handle_sync_diff(ctx: &ToolContext<'_>, args: &Value) -> Result<CallToo
         .get("verify_hash")
         .and_then(Value::as_bool)
         .unwrap_or(false);
+    let excludes = optional_exclude_args(args)?;
     let src_key = ctx
         .jail
         .resolve_existing(raw_src, true)
@@ -290,6 +305,7 @@ async fn handle_sync_diff(ctx: &ToolContext<'_>, args: &Value) -> Result<CallToo
     let opts = SyncOptions {
         verify_hash,
         delete_extra: false,
+        excludes: excludes.clone(),
         ..SyncOptions::default()
     };
     let plan = SyncEngine::diff(
@@ -330,6 +346,7 @@ async fn handle_sync_diff(ctx: &ToolContext<'_>, args: &Value) -> Result<CallToo
     Ok(CallToolResult::json_text(&json!({
         "src_path": src_key,
         "dst_path": dst_key,
+        "excludes": excludes,
         "upload": upload,
         "update": update,
         "skip": skip,
@@ -338,6 +355,48 @@ async fn handle_sync_diff(ctx: &ToolContext<'_>, args: &Value) -> Result<CallToo
         "truncated": truncated,
         "items": items,
     })))
+}
+
+pub(crate) fn optional_exclude_args(args: &Value) -> Result<Vec<String>, String> {
+    let Some(raw) = args.get("exclude") else {
+        return Ok(Vec::new());
+    };
+    if raw.is_null() {
+        return Ok(Vec::new());
+    }
+    let arr = raw
+        .as_array()
+        .ok_or_else(|| "argument 'exclude' must be an array of glob strings".to_string())?;
+    if arr.len() > MAX_EXCLUDE_PATTERNS {
+        return Err(format!(
+            "argument 'exclude' exceeds maximum of {MAX_EXCLUDE_PATTERNS} patterns"
+        ));
+    }
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let pat = item
+            .as_str()
+            .ok_or_else(|| "argument 'exclude' entries must be strings".to_string())?;
+        let trimmed = pat.trim();
+        if trimmed.is_empty() {
+            return Err("argument 'exclude' patterns must not be empty".to_string());
+        }
+        if trimmed.chars().count() > MAX_EXCLUDE_PATTERN_LEN {
+            return Err(format!(
+                "argument 'exclude' pattern exceeds {MAX_EXCLUDE_PATTERN_LEN} characters"
+            ));
+        }
+        if trimmed.chars().any(char::is_control) {
+            return Err("argument 'exclude' patterns must not contain control chars".to_string());
+        }
+        if trimmed.contains('\\') || trimmed.split('/').any(|seg| seg == "..") {
+            return Err(
+                "argument 'exclude' patterns must not contain backslashes or '..'".to_string(),
+            );
+        }
+        out.push(trimmed.to_string());
+    }
+    Ok(out)
 }
 
 pub(crate) fn required_str_arg<'a>(args: &'a Value, field: &str) -> Result<&'a str, String> {

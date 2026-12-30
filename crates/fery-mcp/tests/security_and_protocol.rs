@@ -410,3 +410,88 @@ async fn read_only_tools_work_end_to_end_with_bounds_and_redaction() {
     assert_eq!(p6["total"], 3);
     assert_eq!(p6["truncated"], true);
 }
+
+#[tokio::test]
+async fn sync_tools_apply_bounded_exclude_globs_and_reject_invalid_patterns() {
+    let dir = tempdir().expect("tempdir");
+    let backend = CloudBackend::local(dir.path()).expect("local");
+    for (rel, body) in [
+        ("src/keep.txt", b"keep".as_slice()),
+        ("src/debug.log", b"log".as_slice()),
+        ("src/node_modules/pkg.js", b"pkg".as_slice()),
+        ("dst/stale.txt", b"stale".as_slice()),
+    ] {
+        backend
+            .write_bytes(rel, Bytes::from_static(body))
+            .await
+            .expect("seed file");
+    }
+
+    let cfg = McpConfig {
+        allow_write: true,
+        ..McpConfig::default()
+    };
+    let server = make_server(dir.path(), None, None, cfg);
+    let too_many: Vec<&str> = vec!["*.tmp"; 33];
+    let too_long = "a".repeat(129);
+    let reqs = vec![
+        json!({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {
+                "name": "fery_sync_diff",
+                "arguments": { "src_path": "src", "dst_path": "dst", "exclude": ["*.log", "node_modules"] }
+            }
+        }).to_string(),
+        json!({
+            "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {
+                "name": "fery_sync_apply",
+                "arguments": { "src_path": "src", "dst_path": "dst", "exclude": ["*.log", "node_modules"] }
+            }
+        }).to_string(),
+        json!({
+            "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+            "params": { "name": "fery_sync_diff", "arguments": { "src_path": "src", "dst_path": "dst", "exclude": too_many } }
+        }).to_string(),
+        json!({
+            "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+            "params": { "name": "fery_sync_diff", "arguments": { "src_path": "src", "dst_path": "dst", "exclude": [too_long] } }
+        }).to_string(),
+        json!({
+            "jsonrpc": "2.0", "id": 5, "method": "tools/call",
+            "params": { "name": "fery_sync_diff", "arguments": { "src_path": "src", "dst_path": "dst", "exclude": ["../secret"] } }
+        }).to_string(),
+        json!({
+            "jsonrpc": "2.0", "id": 6, "method": "tools/call",
+            "params": { "name": "fery_sync_diff", "arguments": { "src_path": "src", "dst_path": "dst", "exclude": ["a\\b"] } }
+        }).to_string(),
+        json!({
+            "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+            "params": { "name": "fery_sync_diff", "arguments": { "src_path": "src", "dst_path": "dst", "exclude": ["bad\npat"] } }
+        }).to_string(),
+    ];
+
+    let replies = send_lines(&server, &reqs).await;
+    let (e1, p1) = tool_call_payload(&replies[0]);
+    assert!(!e1);
+    assert_eq!(p1["upload"], 1);
+    assert_eq!(p1["excludes"], json!(["*.log", "node_modules"]));
+
+    let (e2, p2) = tool_call_payload(&replies[1]);
+    assert!(!e2);
+    assert_eq!(p2["files_transferred"], 1);
+    assert_eq!(p2["delete_extra"], false);
+    assert!(dir.path().join("dst/keep.txt").exists());
+    assert!(dir.path().join("dst/stale.txt").exists());
+    assert!(!dir.path().join("dst/debug.log").exists());
+    assert!(!dir.path().join("dst/node_modules/pkg.js").exists());
+
+    for (offset, reply) in replies[2..=6].iter().enumerate() {
+        let (is_err, _) = tool_call_payload(reply);
+        assert!(
+            is_err,
+            "expected validation error for reply index {}",
+            offset + 2
+        );
+    }
+}

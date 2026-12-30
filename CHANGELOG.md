@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- **MCP bounded `exclude` glob filters (`fery-mcp`, `docs/MCP.md`):** Added optional `exclude` arrays (max `32` patterns, max `128` chars each) to `fery_sync_diff` and `fery_sync_apply`, rejecting non-strings, empty strings, control characters, backslashes, and `..` segments while reusing `fery-transfer`'s linear-time DP glob matcher.
 - **Desktop Sync Diff exclude globs and max-delete safety tripwire (`apps/desktop`):** Added comma/semicolon-separated **Exclude globs** and numeric **Max delete** inputs plus a **Rescan** button directly inside the **Sync Diff** modal (`sync_view.rs`, `app_tools.rs`, `app_keys.rs`). Reuses `fery-transfer`'s linear-time DP glob filter (preserving excluded destination files) and blocks `Apply Sync` with a clear banner whenever planned deletions exceed the configured cap or the cap input is invalid.
 
 ### Changed
