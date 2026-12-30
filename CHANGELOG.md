@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- Refreshed `docs/bench.ps1` (fixed relative `-OutJson` resolution, updated `v0.6.0` fallback path, added `--bandwidth 4M --checkpoint` benchmark) and updated `docs/bench_results.json`, `README.md`, and `docs/LAUNCH.md` with live `v0.6.0` metrics (`9.63 MB` CLI binary noting the `suppaftp`/`rustls` delta).
+
 ## [0.6.0] - 2026-12-30
 
 ### Added

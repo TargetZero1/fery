@@ -1,54 +1,59 @@
 {
-    "timestamp_utc":  "2026-12-29T15:17:04Z",
+    "timestamp_utc":  "2026-12-30T00:20:30Z",
     "binary":  "fery.exe",
-    "binary_mb":  7.87,
+    "binary_mb":  9.63,
     "platform":  "windows-x64",
     "runs":  3,
     "results":  [
                     {
                         "Operation":  "Import SSH config (dry-run)",
-                        "MedianMs":  44.7,
-                        "RunsMs":  "15.1, 45.2, 44.7"
+                        "MedianMs":  31,
+                        "RunsMs":  "31, 30, 41.1"
                     },
                     {
                         "Operation":  "Import AWS/R2 config (dry-run)",
-                        "MedianMs":  18.8,
-                        "RunsMs":  "20, 18.8, 16.5"
+                        "MedianMs":  33,
+                        "RunsMs":  "29.3, 33, 35.3"
                     },
                     {
                         "Operation":  "Import FileZilla XML (strip passwords)",
-                        "MedianMs":  45.9,
-                        "RunsMs":  "20.8, 45.9, 62.8"
+                        "MedianMs":  46.5,
+                        "RunsMs":  "46.5, 46, 56.7"
                     },
                     {
                         "Operation":  "List 50-file directory",
-                        "MedianMs":  20,
-                        "RunsMs":  "20.4, 19.4, 20"
+                        "MedianMs":  59.4,
+                        "RunsMs":  "68.6, 59.4, 35.8"
                     },
                     {
                         "Operation":  "MCP tools/list (stateless 2026-07-28)",
-                        "MedianMs":  22.1,
-                        "RunsMs":  "23.7, 22.1, 21.6"
+                        "MedianMs":  51.2,
+                        "RunsMs":  "50.6, 62.4, 51.2"
                     },
                     {
                         "Operation":  "Sync diff 50 vs 10 files (BLAKE3)",
-                        "MedianMs":  38.2,
-                        "RunsMs":  "37.4, 38.2, 38.5"
+                        "MedianMs":  54.3,
+                        "RunsMs":  "46.7, 54.3, 55.9"
                     },
                     {
                         "Operation":  "Copy 50x64 KiB parallel=8 (BLAKE3)",
-                        "MedianMs":  316.7,
-                        "RunsMs":  "313.8, 331.9, 316.7"
+                        "MedianMs":  156,
+                        "RunsMs":  "150.6, 158.3, 156"
+                    },
+                    {
+                        "Operation":  "Copy 50x64 KiB --bandwidth 4M --checkpoint",
+                        "MedianMs":  644,
+                        "RunsMs":  "644, 658.4, 609.8"
                     },
                     {
                         "Operation":  "Bench 200x64 KiB parallel=1 (BLAKE3)",
-                        "MedianMs":  3601,
-                        "RunsMs":  "3607.4, 3582.1, 3601"
+                        "MedianMs":  3759.8,
+                        "RunsMs":  "3759.8, 4026.7, 3716.8"
                     },
                     {
                         "Operation":  "Bench 200x64 KiB parallel=8 (BLAKE3)",
-                        "MedianMs":  1337.7,
-                        "RunsMs":  "1337.7, 1512.4, 1295.3"
+                        "MedianMs":  953.8,
+                        "RunsMs":  "953.8, 994.8, 884.5"
                     }
                 ]
 }

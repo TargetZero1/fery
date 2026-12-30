@@ -8,7 +8,7 @@ $ErrorActionPreference = "Stop"
 if (-not $Bin) {
     $candidates = @(
         (Join-Path $PSScriptRoot "..\target\release\fery.exe"),
-        (Join-Path $PSScriptRoot "..\release\v0.3.0\fery-cli.exe")
+        (Join-Path $PSScriptRoot "..\release\v0.6.0\fery-cli.exe")
     )
     foreach ($c in $candidates) {
         if (Test-Path $c) { $Bin = (Resolve-Path $c).Path; break }
@@ -92,6 +92,10 @@ try {
         (Measure-Median "Copy 50x64 KiB parallel=8 (BLAKE3)" {
             & $Bin cp $srcTree $dstTree --parallel 8 --verify
         })
+        (Measure-Median "Copy 50x64 KiB --bandwidth 4M --checkpoint" {
+            $ckpt = Join-Path $tmp ("cp-" + [Guid]::NewGuid().ToString("N").Substring(0, 6) + ".ckpt.json")
+            & $Bin cp $srcTree $dstTree --parallel 8 --verify --bandwidth 4M --checkpoint $ckpt
+        })
         (Measure-Median "Bench 200x64 KiB parallel=1 (BLAKE3)" {
             & $Bin bench --files 200 --size-kb 64 --parallel 1
         })
@@ -117,8 +121,9 @@ try {
             results       = $results
         }
         $json = $doc | ConvertTo-Json -Depth 4
-        [System.IO.File]::WriteAllText($OutJson, $json + "`n", (New-Object System.Text.UTF8Encoding($false)))
-        Write-Output "Wrote benchmark JSON to $OutJson"
+        $resolvedOut = if ([System.IO.Path]::IsPathRooted($OutJson)) { $OutJson } else { Join-Path (Get-Location).Path $OutJson }
+        [System.IO.File]::WriteAllText($resolvedOut, $json + "`n", (New-Object System.Text.UTF8Encoding($false)))
+        Write-Output "Wrote benchmark JSON to $resolvedOut"
     }
 }
 finally {
