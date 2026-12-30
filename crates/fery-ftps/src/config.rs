@@ -1,4 +1,4 @@
-//! Explicit FTPS connection configuration and remote path normalization.
+//! Explicit (`AUTH TLS` + `PROT P`) and opt-in implicit FTPS connection configuration.
 
 use fery_core::{FeryError, Result};
 use std::fmt;
@@ -7,8 +7,9 @@ use std::time::Duration;
 
 /// Validated connection configuration for [`crate::FtpsBackend`].
 ///
-/// Only explicit FTPS (`AUTH TLS` + `PROT P`) is supported; connections never silently downgrade
-/// to plaintext FTP. Passwords remain strictly in memory and are redacted from `Debug` output.
+/// Defaults to explicit FTPS (`AUTH TLS` + `PROT P`). Set `implicit_tls = true` for legacy
+/// implicit FTPS (typically port 990); connections never silently downgrade to plaintext FTP.
+/// Passwords remain strictly in memory and are redacted from `Debug` output.
 #[derive(Clone)]
 pub struct FtpsConfig {
     pub host: String,
@@ -18,6 +19,8 @@ pub struct FtpsConfig {
     pub root: String,
     /// Optional PEM certificate bundle appended to the OS root store (self-hosted/private CAs).
     pub ca_pem_path: Option<PathBuf>,
+    /// Use legacy implicit TLS from the first byte (typically port 990) instead of `AUTH TLS`.
+    pub implicit_tls: bool,
     pub connect_timeout: Duration,
     pub nodelay: bool,
 }
@@ -31,6 +34,7 @@ impl fmt::Debug for FtpsConfig {
             .field("password", &"[redacted]")
             .field("root", &self.root)
             .field("ca_pem_path", &self.ca_pem_path)
+            .field("implicit_tls", &self.implicit_tls)
             .field("connect_timeout", &self.connect_timeout)
             .field("nodelay", &self.nodelay)
             .finish()
@@ -50,9 +54,18 @@ impl FtpsConfig {
             password: password.into(),
             root: String::new(),
             ca_pem_path: None,
+            implicit_tls: false,
             connect_timeout: Duration::from_secs(15),
             nodelay: true,
         }
+    }
+
+    /// Parse common profile option truthy strings (`1`, `true`, `yes`, `on`).
+    pub fn parse_bool_flag(raw: &str) -> bool {
+        matches!(
+            raw.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        )
     }
 
     pub fn validate(&self) -> Result<()> {
@@ -147,5 +160,15 @@ mod tests {
         assert_eq!(normalize_ftps_path("", "/uploads/a.bin"), "uploads/a.bin");
         assert_eq!(normalize_ftps_path("/srv/", "sub\\f.txt"), "/srv/sub/f.txt");
         assert_eq!(normalize_ftps_path("/srv", ""), "/srv");
+    }
+
+    #[test]
+    fn parse_bool_flag_accepts_common_truthy_values() {
+        for truthy in ["1", "true", "TRUE", " yes ", "On"] {
+            assert!(FtpsConfig::parse_bool_flag(truthy), "expected {truthy:?}");
+        }
+        for falsy in ["", "0", "false", "no", "off", "maybe"] {
+            assert!(!FtpsConfig::parse_bool_flag(falsy), "expected !{falsy:?}");
+        }
     }
 }

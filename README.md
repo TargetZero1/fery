@@ -52,7 +52,7 @@ Built on **GPUI `0.3.x`** (not Electron, not Tauri WebView, not JVM). Launches i
 <td width="33%" valign="top">
 
 ### One safe core, every protocol
-`fery-core` + Apache OpenDAL + `russh` + `suppaftp`/`rustls` power **Local, SFTP, explicit FTPS (`AUTH TLS`), S3, Cloudflare R2, Backblaze B2, MinIO, Google Cloud Storage, Azure Blob, and WebDAV** with workspace-wide `unsafe_code = "forbid"`.
+`fery-core` + Apache OpenDAL + `russh` + `suppaftp`/`rustls` power **Local, SFTP, FTPS (explicit `AUTH TLS` and opt-in implicit TLS), S3, Cloudflare R2, Backblaze B2, MinIO, Google Cloud Storage, Azure Blob, and WebDAV** with workspace-wide `unsafe_code = "forbid"`.
 
 </td>
 <td width="33%" valign="top">
@@ -90,7 +90,7 @@ FileZilla still ships ad-bundled Windows installers and paywalls S3 behind Pro. 
 
 ### Current limitations
 
-- **Implicit FTPS (port 990)** is not enabled by default; explicit FTPS (`AUTH TLS` + `PROT P`) is supported with TLS session reuse.
+- **Implicit FTPS (port 990)** is opt-in via profile option `implicit_tls = "true"`; explicit FTPS (`AUTH TLS` + `PROT P`) stays the default with TLS session reuse.
 - **Prebuilt binaries** currently cover Windows x64; macOS and Linux users build from source with the scripts in `scripts/`.
 - **Native Windows titlebar** follows the OS Light/Dark mode (GPUI `0.3.0` does not expose a safe public override under `unsafe_code = "forbid"`).
 

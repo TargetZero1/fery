@@ -1,4 +1,4 @@
-//! Async explicit FTPS (`AUTH TLS` + `PROT P`) implementation of [`StorageBackend`].
+//! Async explicit (`AUTH TLS` + `PROT P`) and opt-in implicit FTPS [`StorageBackend`].
 
 use crate::config::FtpsConfig;
 use crate::listing::parse_listing_lines;
@@ -16,15 +16,15 @@ use tokio::io::AsyncReadExt;
 use tokio::net::TcpStream;
 use tokio::sync::Mutex;
 
-/// Explicit FTPS client reusing a single authenticated TLS control connection and session cache.
+/// FTPS client reusing a single authenticated TLS control connection and session cache.
 pub struct FtpsBackend {
     config: FtpsConfig,
     stream: Arc<Mutex<AsyncRustlsFtpStream>>,
 }
 
 impl FtpsBackend {
-    /// Connect using explicit FTPS (`AUTH TLS` + `PROT P`), authenticate, and switch to binary
-    /// passive mode. Fails immediately if the server refuses TLS upgrade.
+    /// Connect using explicit FTPS (`AUTH TLS` + `PROT P`) by default, or legacy implicit TLS
+    /// when `config.implicit_tls` is set. Fails immediately if TLS negotiation is rejected.
     pub async fn connect(config: FtpsConfig) -> Result<Self> {
         config.validate()?;
         let tls_config = build_tls_config(config.ca_pem_path.as_deref())?;
@@ -42,26 +42,53 @@ impl FtpsBackend {
             let _ = tcp.set_nodelay(true);
         }
 
-        let plain_stream = tokio::time::timeout(
-            config.connect_timeout,
-            AsyncRustlsFtpStream::connect_with_stream(tcp),
-        )
-        .await
-        .map_err(|_| FeryError::backend("ftps", "server greeting timed out"))?
-        .map_err(map_ftp_err)?;
+        let mut tls_stream = if config.implicit_tls {
+            tokio::time::timeout(
+                config.connect_timeout,
+                AsyncRustlsFtpStream::connect_secure_implicit_with_stream(
+                    tcp,
+                    connector,
+                    config.host.trim(),
+                ),
+            )
+            .await
+            .map_err(|_| FeryError::backend("ftps", "implicit TLS handshake timed out"))?
+            .map_err(map_ftp_err)?
+        } else {
+            let plain_stream = tokio::time::timeout(
+                config.connect_timeout,
+                AsyncRustlsFtpStream::connect_with_stream(tcp),
+            )
+            .await
+            .map_err(|_| FeryError::backend("ftps", "server greeting timed out"))?
+            .map_err(map_ftp_err)?;
 
-        let mut tls_stream = tokio::time::timeout(
-            config.connect_timeout,
-            plain_stream.into_secure(connector, config.host.trim()),
-        )
-        .await
-        .map_err(|_| FeryError::backend("ftps", "AUTH TLS handshake timed out"))?
-        .map_err(map_ftp_err)?;
+            tokio::time::timeout(
+                config.connect_timeout,
+                plain_stream.into_secure(connector, config.host.trim()),
+            )
+            .await
+            .map_err(|_| FeryError::backend("ftps", "AUTH TLS handshake timed out"))?
+            .map_err(map_ftp_err)?
+        };
 
         tls_stream
             .login(&config.username, &config.password)
             .await
             .map_err(map_auth_err)?;
+
+        if config.implicit_tls {
+            // `connect_secure_implicit_with_stream` does not emit PBSZ/PROT automatically;
+            // enforce encrypted data channels explicitly for strict server compatibility.
+            tls_stream
+                .custom_command("PBSZ 0", &[Status::CommandOk])
+                .await
+                .map_err(map_ftp_err)?;
+            tls_stream
+                .custom_command("PROT P", &[Status::CommandOk])
+                .await
+                .map_err(map_ftp_err)?;
+        }
 
         tls_stream
             .transfer_type(FileType::Binary)
@@ -69,7 +96,12 @@ impl FtpsBackend {
             .map_err(map_ftp_err)?;
         tls_stream.set_mode(Mode::Passive);
 
-        tracing::debug!(host = %config.host, port = config.port, "connected explicit FTPS session");
+        tracing::debug!(
+            host = %config.host,
+            port = config.port,
+            mode = if config.implicit_tls { "implicit" } else { "explicit" },
+            "connected FTPS session"
+        );
 
         Ok(Self {
             config,

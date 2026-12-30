@@ -217,6 +217,9 @@ async fn connect_ftps(
     if let Some(ca) = profile.options.get("ca_cert") {
         cfg.ca_pem_path = Some(PathBuf::from(ca));
     }
+    if let Some(flag) = profile.options.get("implicit_tls") {
+        cfg.implicit_tls = FtpsConfig::parse_bool_flag(flag);
+    }
     Ok(Arc::new(FtpsBackend::connect(cfg).await?))
 }
 

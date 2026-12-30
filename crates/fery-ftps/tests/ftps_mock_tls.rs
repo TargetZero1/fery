@@ -1,4 +1,4 @@
-//! End-to-end explicit FTPS (`AUTH TLS` + `PROT P`) integration tests with a local mock server.
+//! End-to-end explicit (`AUTH TLS` + `PROT P`) and implicit FTPS integration tests.
 
 use bytes::Bytes;
 use fery_core::StorageBackend;
@@ -48,9 +48,11 @@ struct MockServer {
     _cert_file: tempfile::NamedTempFile,
     data_handshakes: Arc<Mutex<Vec<Option<HandshakeKind>>>>,
     plain_user_rejected: Arc<Mutex<bool>>,
+    saw_pbsz: Arc<Mutex<bool>>,
+    saw_prot_p: Arc<Mutex<bool>>,
 }
 
-async fn spawn_mock_ftps_server(reject_plain_user: bool) -> MockServer {
+async fn spawn_mock_ftps_server(reject_plain_user: bool, implicit_tls: bool) -> MockServer {
     let cert = generate_simple_self_signed(vec!["localhost".to_string()]).expect("self-signed");
     let cert_der = cert.cert.der().clone();
     let cert_pem = der_to_pem(cert_der.as_ref());
@@ -79,36 +81,44 @@ async fn spawn_mock_ftps_server(reject_plain_user: bool) -> MockServer {
     let handshakes_ref = Arc::clone(&data_handshakes);
     let plain_user_rejected = Arc::new(Mutex::new(false));
     let rejected_ref = Arc::clone(&plain_user_rejected);
+    let saw_pbsz = Arc::new(Mutex::new(false));
+    let pbsz_ref = Arc::clone(&saw_pbsz);
+    let saw_prot_p = Arc::new(Mutex::new(false));
+    let prot_ref = Arc::clone(&saw_prot_p);
 
     tokio::spawn(async move {
         let Ok((tcp, _)) = listener.accept().await else {
             return;
         };
-        let mut plain = BufReader::new(tcp);
-        let _ = plain.get_mut().write_all(b"220 mock-ftps ready\r\n").await;
-
         let mut line = String::new();
-        let upgraded_tcp: TcpStream = loop {
-            line.clear();
-            if plain.read_line(&mut line).await.unwrap_or(0) == 0 {
-                return;
-            }
-            let cmd = line.trim();
-            if cmd.eq_ignore_ascii_case("AUTH TLS") {
-                let _ = plain.get_mut().write_all(b"234 AUTH TLS OK\r\n").await;
-                break plain.into_inner();
-            } else if cmd.to_ascii_uppercase().starts_with("USER ") && reject_plain_user {
-                *rejected_ref.lock().unwrap() = true;
-                let _ = plain
-                    .get_mut()
-                    .write_all(b"530 Must issue AUTH TLS first\r\n")
-                    .await;
-            } else {
-                let _ = plain.get_mut().write_all(b"500 Unknown command\r\n").await;
-            }
+        let tls = if implicit_tls {
+            let mut tls_stream = acceptor.accept(tcp).await.expect("implicit control tls");
+            let _ = tls_stream.write_all(b"220 mock-ftps ready\r\n").await;
+            tls_stream
+        } else {
+            let mut plain = BufReader::new(tcp);
+            let _ = plain.get_mut().write_all(b"220 mock-ftps ready\r\n").await;
+            let upgraded_tcp: TcpStream = loop {
+                line.clear();
+                if plain.read_line(&mut line).await.unwrap_or(0) == 0 {
+                    return;
+                }
+                let cmd = line.trim();
+                if cmd.eq_ignore_ascii_case("AUTH TLS") {
+                    let _ = plain.get_mut().write_all(b"234 AUTH TLS OK\r\n").await;
+                    break plain.into_inner();
+                } else if cmd.to_ascii_uppercase().starts_with("USER ") && reject_plain_user {
+                    *rejected_ref.lock().unwrap() = true;
+                    let _ = plain
+                        .get_mut()
+                        .write_all(b"530 Must issue AUTH TLS first\r\n")
+                        .await;
+                } else {
+                    let _ = plain.get_mut().write_all(b"500 Unknown command\r\n").await;
+                }
+            };
+            acceptor.accept(upgraded_tcp).await.expect("control tls")
         };
-
-        let tls = acceptor.accept(upgraded_tcp).await.expect("control tls");
         let mut reader = BufReader::new(tls);
         let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
         files.insert("hello.txt".to_string(), b"hello-from-ftps".to_vec());
@@ -124,7 +134,19 @@ async fn spawn_mock_ftps_server(reject_plain_user: bool) -> MockServer {
             let verb = verb.to_ascii_uppercase();
 
             match verb.as_str() {
-                "PBSZ" | "PROT" | "TYPE" | "NOOP" => {
+                "PBSZ" => {
+                    if arg == "0" {
+                        *pbsz_ref.lock().unwrap() = true;
+                    }
+                    let _ = reader.get_mut().write_all(b"200 OK\r\n").await;
+                }
+                "PROT" => {
+                    if arg.eq_ignore_ascii_case("P") {
+                        *prot_ref.lock().unwrap() = true;
+                    }
+                    let _ = reader.get_mut().write_all(b"200 OK\r\n").await;
+                }
+                "TYPE" | "NOOP" => {
                     let _ = reader.get_mut().write_all(b"200 OK\r\n").await;
                 }
                 "USER" => {
@@ -254,12 +276,14 @@ async fn spawn_mock_ftps_server(reject_plain_user: bool) -> MockServer {
         _cert_file: cert_file,
         data_handshakes,
         plain_user_rejected,
+        saw_pbsz,
+        saw_prot_p,
     }
 }
 
 #[tokio::test]
 async fn explicit_ftps_crud_and_tls_session_resumption() {
-    let server = spawn_mock_ftps_server(true).await;
+    let server = spawn_mock_ftps_server(true, false).await;
 
     let mut cfg = FtpsConfig::new(&server.addr, "alice", "secret");
     cfg.port = server.port;
@@ -304,8 +328,44 @@ async fn explicit_ftps_crud_and_tls_session_resumption() {
 }
 
 #[tokio::test]
+async fn implicit_ftps_crud_and_tls_session_resumption() {
+    let server = spawn_mock_ftps_server(false, true).await;
+
+    let mut cfg = FtpsConfig::new(&server.addr, "alice", "secret");
+    cfg.port = server.port;
+    cfg.implicit_tls = true;
+    cfg.ca_pem_path = Some(server._cert_file.path().to_path_buf());
+
+    let backend = FtpsBackend::connect(cfg)
+        .await
+        .expect("connect implicit ftps");
+    assert_eq!(backend.list("").await.expect("list").len(), 1);
+    assert_eq!(
+        backend.read_bytes("hello.txt").await.expect("read"),
+        Bytes::from_static(b"hello-from-ftps")
+    );
+    backend
+        .write_bytes("imp.bin", Bytes::from_static(b"abc"))
+        .await
+        .expect("write");
+    backend.delete("imp.bin").await.expect("delete");
+    backend.quit().await.expect("quit");
+
+    assert!(*server.saw_pbsz.lock().unwrap(), "expected PBSZ 0");
+    assert!(*server.saw_prot_p.lock().unwrap(), "expected PROT P");
+    let handshakes = server.data_handshakes.lock().unwrap();
+    assert!(!handshakes.is_empty());
+    assert!(
+        handshakes
+            .iter()
+            .all(|h| *h == Some(HandshakeKind::Resumed)),
+        "expected every implicit FTPS data channel to resume TLS session: {handshakes:?}"
+    );
+}
+
+#[tokio::test]
 async fn untrusted_ca_is_rejected() {
-    let server = spawn_mock_ftps_server(false).await;
+    let server = spawn_mock_ftps_server(false, false).await;
     let mut cfg = FtpsConfig::new(&server.addr, "alice", "secret");
     cfg.port = server.port;
     // No custom CA bundle supplied -> self-signed cert must be rejected.

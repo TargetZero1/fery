@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- **Opt-in implicit FTPS (`fery-ftps`, CLI, desktop):** Enabled `suppaftp`'s zero-dependency `deprecated` feature, added `FtpsConfig::implicit_tls` (default `false`; explicit `AUTH TLS` + `PROT P` remains default), wired `options.implicit_tls` (`1`/`true`/`yes`/`on`) across CLI and desktop `connect_ftps`, explicitly sent `PBSZ 0` + `PROT P` after login, and added a loopback TLS-first mock test asserting `PBSZ 0`, `PROT P`, and `HandshakeKind::Resumed`.
 - **CLI `fery sync --max-delete-size <SIZE>` (`fery-transfer`, `apps/cli`):** Added `SyncPlan::delete_bytes()` and a shared `parse_byte_size` helper (`B`, `K`/`KiB`, `M`/`MiB`, `G`/`GiB`, `T`/`TiB`; bare integer = `KiB`, matching `rclone --max-delete-size`). Warns on dry-run and aborts before any upload or delete when planned deletions exceed the byte cap (`0` strictly blocks even empty 0-byte deletions).
 
 ### Changed
