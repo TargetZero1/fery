@@ -160,9 +160,9 @@ Recorded in [`docs/adr/002-ui-framework-choice.md`](docs/adr/002-ui-framework-ch
 
 | Platform | Method | Status |
 | :--- | :--- | :--- |
-| **Windows (x64)** | [GitHub Release](https://github.com/TargetZero1/fery/releases/latest) (`Fery_0.7.0_x64-setup.exe`, `Fery-Portable.exe`, `fery-cli.exe`, `.zip`) | **Live** |
-| **Windows Scoop** | `scoop bucket add fery https://github.com/TargetZero1/fery && scoop install fery/fery` | Manifest updated with live `v0.7.0` SHA256 |
-| **Windows Winget / Chocolatey** | Manifests in `packaging/winget/` & `packaging/chocolatey/` | Ready (real `v0.7.0` SHA256) |
+| **Windows (x64)** | [GitHub Release](https://github.com/TargetZero1/fery/releases/latest) (`Fery_0.8.0_x64-setup.exe`, `Fery-Portable.exe`, `fery-cli.exe`, `.zip`) | **Live** |
+| **Windows Scoop** | `scoop bucket add fery https://github.com/TargetZero1/fery && scoop install fery/fery` | Manifest updated with live `v0.8.0` SHA256 |
+| **Windows Winget / Chocolatey** | Manifests in `packaging/winget/` & `packaging/chocolatey/` | Ready (real `v0.8.0` SHA256) |
 | **macOS (arm64 & x64)** | `scripts/build-macos.sh` · Homebrew Cask (`packaging/homebrew/fery.rb`) | Build script ready |
 | **Linux (x64)** | `scripts/package-deb.sh` · `scripts/package-appimage.sh` · AUR & Flatpak manifests | Build scripts ready |
 
@@ -220,7 +220,7 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 ```
 
-On Windows, run `scripts/build-windows.ps1 -OutDir release\v0.7.0` to build the portable binary, CLI zip, NSIS installer, and `SHA256SUMS.txt`. On macOS run `scripts/build-macos.sh`; on Linux run `scripts/package-deb.sh` and `scripts/package-appimage.sh`.
+On Windows, run `scripts/build-windows.ps1 -OutDir release\v0.8.0` to build the portable binary, CLI zip, NSIS installer, and `SHA256SUMS.txt`. On macOS run `scripts/build-macos.sh`; on Linux run `scripts/package-deb.sh` and `scripts/package-appimage.sh`.
 
 ## License
 
