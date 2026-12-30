@@ -148,7 +148,19 @@ impl ProfileDraft {
                 let root = p.root.clone().unwrap_or_else(|| ".".to_string());
                 p.root = Some(PathBuf::from(root).to_string_lossy().into_owned());
             }
-            Protocol::Sftp | Protocol::Ftps => {}
+            Protocol::Ftps => {
+                let ca = self.bucket_or_endpoint.trim();
+                if !ca.is_empty() {
+                    if ca.bytes().any(|b| b < 0x20 || b == 0x7f) {
+                        return Err(FeryError::InvalidUri {
+                            uri: name.to_string(),
+                            reason: "CA cert path cannot contain control characters".into(),
+                        });
+                    }
+                    p.options.insert("ca_cert".to_string(), ca.to_string());
+                }
+            }
+            Protocol::Sftp => {}
         }
 
         let secret = (!self.secret.is_empty()).then(|| self.secret.clone());
@@ -171,6 +183,7 @@ pub fn render_new_profile(
     let masked_secret = "•".repeat(draft.secret.len().min(32));
     let bucket_label = match draft.protocol {
         Protocol::Webdav => "Endpoint URL",
+        Protocol::Ftps => "CA cert PEM (optional)",
         _ => "Bucket (S3/R2/MinIO)",
     };
 
@@ -419,5 +432,28 @@ mod tests {
         assert!(matches!(profile.auth, AuthRef::KeychainRef { .. }));
         let serialized = toml::to_string(&profile).expect("toml");
         assert!(!serialized.contains("top-secret-pw"));
+    }
+
+    #[test]
+    fn builds_ftps_profile_with_optional_ca_cert_and_no_plaintext_secret() {
+        let draft = ProfileDraft {
+            protocol: Protocol::Ftps,
+            name: "corp-ftps".into(),
+            host: "ftps.example.com".into(),
+            port: "21".into(),
+            username: "deploy".into(),
+            bucket_or_endpoint: "/etc/ssl/private-ca.pem".into(),
+            secret: "ftps-pw".into(),
+            ..Default::default()
+        };
+        let (profile, secret) = draft.build_profile().expect("valid ftps");
+        assert_eq!(secret.as_deref(), Some("ftps-pw"));
+        assert_eq!(profile.bucket, None);
+        assert_eq!(
+            profile.options.get("ca_cert").map(String::as_str),
+            Some("/etc/ssl/private-ca.pem")
+        );
+        let serialized = toml::to_string(&profile).expect("toml");
+        assert!(!serialized.contains("ftps-pw"));
     }
 }

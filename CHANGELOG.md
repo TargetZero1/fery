@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **FTPS custom CA cert field in New Profile modal & Sync Diff bandwidth throttling:** Reused the protocol-specific field in New Connection Profile as `CA cert PEM (optional)` for `FTPS` (`options.ca_cert`, strict TLS remains always on) and added `SyncOptions::max_bytes_per_sec` so desktop **Sync Diff** honors the aggregate Settings bandwidth limit.
+
 ### Changed
 - Refreshed `docs/bench.ps1` (fixed relative `-OutJson` resolution, updated `v0.6.0` fallback path, added `--bandwidth 4M --checkpoint` benchmark) and updated `docs/bench_results.json`, `README.md`, and `docs/LAUNCH.md` with live `v0.6.0` metrics (`9.63 MB` CLI binary noting the `suppaftp`/`rustls` delta).
 

@@ -1,5 +1,6 @@
 use crate::control::TransferControl;
 use crate::hash::blake3_hex;
+use crate::throttle::BandwidthLimiter;
 use fery_core::{
     FeryError, Result, StorageBackend, TransferProgress, TransferSummary, sanitize_rel_path,
 };
@@ -62,6 +63,7 @@ pub struct SyncOptions {
     pub delete_extra: bool,
     pub concurrency: usize,
     pub verify_integrity: bool,
+    pub max_bytes_per_sec: Option<u64>,
 }
 
 impl Default for SyncOptions {
@@ -71,6 +73,7 @@ impl Default for SyncOptions {
             delete_extra: false,
             concurrency: 8,
             verify_integrity: false,
+            max_bytes_per_sec: None,
         }
     }
 }
@@ -156,6 +159,10 @@ impl SyncEngine {
         let bytes_total: u64 = to_copy.iter().map(|i| i.src_size).sum();
 
         let sem = Arc::new(Semaphore::new(opts.concurrency.clamp(1, 64)));
+        let limiter = opts
+            .max_bytes_per_sec
+            .filter(|r| *r > 0)
+            .map(|r| Arc::new(BandwidthLimiter::new(r)));
         let files_done = Arc::new(AtomicU64::new(0));
         let bytes_done = Arc::new(AtomicU64::new(0));
         let mut tasks = FuturesUnordered::new();
@@ -164,6 +171,7 @@ impl SyncEngine {
             let src = Arc::clone(&src);
             let dst = Arc::clone(&dst);
             let sem = Arc::clone(&sem);
+            let lim = limiter.clone();
             let fd = Arc::clone(&files_done);
             let bd = Arc::clone(&bytes_done);
             let tx = progress_tx.clone();
@@ -183,6 +191,9 @@ impl SyncEngine {
                     .ok_or_else(|| FeryError::backend("sync", "missing source path"))?;
                 let payload = src.read_bytes(&src_path).await?;
                 let len = payload.len() as u64;
+                if let Some(l) = &lim {
+                    l.acquire(len, ctrl.as_ref()).await?;
+                }
                 let expected = verify.then(|| blake3_hex(&payload));
                 dst.write_bytes(&item.dst_path, payload).await?;
                 if let Some(exp) = expected {

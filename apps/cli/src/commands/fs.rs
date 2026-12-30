@@ -164,6 +164,7 @@ pub async fn sync(
         delete_extra: delete,
         concurrency: parallel,
         verify_integrity: verify,
+        max_bytes_per_sec: None,
     };
 
     let plan = SyncEngine::diff(

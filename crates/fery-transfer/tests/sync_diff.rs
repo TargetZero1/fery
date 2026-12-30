@@ -37,6 +37,7 @@ async fn sync_diff_and_apply_handles_upload_update_skip_and_delete() {
         delete_extra: true,
         concurrency: 4,
         verify_integrity: true,
+        max_bytes_per_sec: None,
     };
 
     let plan = SyncEngine::diff(src.as_ref(), "", dst.as_ref(), "", &opts)
