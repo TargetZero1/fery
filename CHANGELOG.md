@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Desktop Sync Diff exclude globs and max-delete safety tripwire (`apps/desktop`):** Added comma/semicolon-separated **Exclude globs** and numeric **Max delete** inputs plus a **Rescan** button directly inside the **Sync Diff** modal (`sync_view.rs`, `app_tools.rs`, `app_keys.rs`). Reuses `fery-transfer`'s linear-time DP glob filter (preserving excluded destination files) and blocks `Apply Sync` with a clear banner whenever planned deletions exceed the configured cap or the cap input is invalid.
+
 ### Changed
 - Refreshed `docs/bench.ps1` (records `version` in JSON and adds `Sync diff ... --exclude globs` + `Shell completions (powershell)` benchmarks) and updated `docs/bench_results.json`, `README.md`, and `docs/LAUNCH.md` with live `v0.7.0` metrics (`9.73 MB` CLI binary, `4.42×` `parallel=8` speedup).
 

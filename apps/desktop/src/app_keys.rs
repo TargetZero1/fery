@@ -1,5 +1,6 @@
 use crate::app::FeryApp;
 use crate::state::{ActiveModal, palette_items};
+use crate::sync_view::SyncDiffField;
 use gpui::{Context, KeyDownEvent, ScrollStrategy, Window};
 
 impl FeryApp {
@@ -42,6 +43,44 @@ impl FeryApp {
                     draft.active_text_mut().pop();
                 }
                 k if k.len() == 1 && !ctrl => draft.active_text_mut().push_str(k),
+                _ => {}
+            }
+            cx.notify();
+            return;
+        }
+
+        if let ActiveModal::SyncDiff(st) = &mut self.modal {
+            match key {
+                "escape" => self.modal = ActiveModal::None,
+                "tab" => {
+                    st.active_field = match st.active_field {
+                        SyncDiffField::Excludes => SyncDiffField::MaxDelete,
+                        _ => SyncDiffField::Excludes,
+                    };
+                }
+                "enter" if st.active_field != SyncDiffField::None => {
+                    self.refresh_sync_diff(cx);
+                    return;
+                }
+                "backspace" => match st.active_field {
+                    SyncDiffField::Excludes => {
+                        st.exclude_draft.pop();
+                    }
+                    SyncDiffField::MaxDelete => {
+                        st.max_delete_draft.pop();
+                    }
+                    SyncDiffField::None => {}
+                },
+                "space" if st.active_field == SyncDiffField::Excludes => {
+                    st.exclude_draft.push(' ');
+                }
+                k if k.len() == 1 && !ctrl => match st.active_field {
+                    SyncDiffField::Excludes => st.exclude_draft.push_str(k),
+                    SyncDiffField::MaxDelete if k.chars().all(|c| c.is_ascii_digit()) => {
+                        st.max_delete_draft.push_str(k);
+                    }
+                    _ => {}
+                },
                 _ => {}
             }
             cx.notify();

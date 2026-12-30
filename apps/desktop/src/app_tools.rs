@@ -4,7 +4,9 @@ use crate::preview::build_preview;
 use crate::profile_modal::{ProfileDraft, ProfileField};
 use crate::ssh_view::SshCmdState;
 use crate::state::ActiveModal;
-use crate::sync_view::SyncDiffState;
+use crate::sync_view::{
+    SyncDiffField, SyncDiffState, max_delete_exceeded, parse_exclude_patterns, parse_max_delete,
+};
 use fery_core::{KeychainStore, ProfileStore};
 use fery_transfer::{SyncEngine, SyncOptions, SyncPlan};
 use gpui::Context;
@@ -251,11 +253,25 @@ impl FeryApp {
             dst_backend,
             delete_extra: true,
             verify_hash: self.settings.verify_blake3,
+            exclude_draft: String::new(),
+            max_delete_draft: String::new(),
+            active_field: SyncDiffField::None,
             loading: true,
             plan: SyncPlan::default(),
             error: None,
         };
         self.modal = ActiveModal::SyncDiff(state);
+        self.refresh_sync_diff(cx);
+    }
+
+    pub fn select_sync_field(&mut self, field: SyncDiffField, cx: &mut Context<Self>) {
+        if let ActiveModal::SyncDiff(st) = &mut self.modal {
+            st.active_field = field;
+            cx.notify();
+        }
+    }
+
+    pub fn rescan_sync_diff(&mut self, cx: &mut Context<Self>) {
         self.refresh_sync_diff(cx);
     }
 
@@ -266,7 +282,7 @@ impl FeryApp {
         }
     }
 
-    fn refresh_sync_diff(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn refresh_sync_diff(&mut self, cx: &mut Context<Self>) {
         let ActiveModal::SyncDiff(st) = &mut self.modal else {
             return;
         };
@@ -282,7 +298,7 @@ impl FeryApp {
             concurrency: self.settings.clamped_concurrency(),
             verify_integrity: self.settings.verify_blake3,
             max_bytes_per_sec: None,
-            excludes: Vec::new(),
+            excludes: parse_exclude_patterns(&st.exclude_draft),
         };
         cx.notify();
 
@@ -315,13 +331,27 @@ impl FeryApp {
         let ActiveModal::SyncDiff(st) = self.modal.clone() else {
             return;
         };
+        if let Err(msg) = parse_max_delete(&st.max_delete_draft) {
+            self.status_banner = format!("Sync blocked: {msg}");
+            cx.notify();
+            return;
+        }
+        let (_, _, _, del) = st.plan.counts();
+        if st.delete_extra
+            && let Some((planned, limit)) = max_delete_exceeded(del, &st.max_delete_draft)
+        {
+            self.status_banner =
+                format!("Sync blocked: {planned} planned delete(s) exceed max delete ({limit})");
+            cx.notify();
+            return;
+        }
         let opts = SyncOptions {
             verify_hash: st.verify_hash,
             delete_extra: st.delete_extra,
             concurrency: self.settings.clamped_concurrency(),
             verify_integrity: self.settings.verify_blake3,
             max_bytes_per_sec: self.settings.bandwidth_limit_bytes_per_sec(),
-            excludes: Vec::new(),
+            excludes: parse_exclude_patterns(&st.exclude_draft),
         };
         self.modal = ActiveModal::None;
         self.status_banner = "Applying sync diff...".to_string();
