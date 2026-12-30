@@ -8,7 +8,7 @@ $ErrorActionPreference = "Stop"
 if (-not $Bin) {
     $candidates = @(
         (Join-Path $PSScriptRoot "..\target\release\fery.exe"),
-        (Join-Path $PSScriptRoot "..\release\v0.6.0\fery-cli.exe")
+        (Join-Path $PSScriptRoot "..\release\v0.7.0\fery-cli.exe")
     )
     foreach ($c in $candidates) {
         if (Test-Path $c) { $Bin = (Resolve-Path $c).Path; break }

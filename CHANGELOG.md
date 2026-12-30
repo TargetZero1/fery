@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-30
+
 ### Added
 - **CLI `fery sync --max-delete` safety tripwire and `fery completions <shell>` (`apps/cli`):** Added `--max-delete <N>` to `fery sync` (aborts before any upload or delete when planned deletions exceed `N`, warns on dry-run) and added `fery completions <shell>` via `clap_complete 4.6` (`MIT OR Apache-2.0`) supporting `bash`, `zsh`, `fish`, `powershell`, and `elvish`.
 - **CLI `fery sync --bandwidth` and pure-Rust `--exclude` glob filters (`fery-transfer`, `apps/cli`):** Added a linear-time, recursion-free DP glob matcher (`crates/fery-transfer/src/glob.rs`, zero new deps) supporting `*`, `?`, and `**` (`rclone`/`rsync` segment & anchored semantics). Excluded patterns are omitted from both source and destination during diff so `--delete` never removes excluded files. Extracted `apps/cli/src/commands/sync_cmd.rs` and added `--bandwidth <RATE>` + repeatable `--exclude <GLOB>` flags to `fery sync` with subprocess tests (`apps/cli/tests/sync_flags.rs`).
