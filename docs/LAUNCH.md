@@ -23,14 +23,15 @@ What it includes:
 - Native GPUI `0.3.x` desktop app (`~204 ms` warm start, `~98 MB` RAM with 200k rows loaded in our Phase 1 spike).
 - Workspace-wide `unsafe_code = "forbid"` across 9 Rust 2024 crates (`fery-core`, `fery-import`, `fery-cloud`, `fery-sftp`, `fery-ftps`, `fery-transfer`, `fery-mcp`, `fery-cli`, `fery-desktop`).
 - Zero plaintext passwords on disk: profiles keep only `AuthRef` handles (SSH key paths, env vars, or native OS keychain via `keyring`), and FileZilla XML imports strip embedded `<Pass>` tags with a warning.
-- Dual-pane multi-select, batch drag/copy/delete, clickable breadcrumbs, `Ctrl+L` path jump, `F2` inline file rename, delta sync diff (`Ctrl+D`), Quick Look (`Space`/`Enter`), Edit-on-Save (`Ctrl+E`), SSH command runner (`Ctrl+Shift+T`), persistent transfer history, and a New Profile "Test Connection" button.
+- Dual-pane multi-select, batch drag/copy/delete, clickable breadcrumbs, `Ctrl+L` path jump, `F2` inline file and folder rename, delta sync diff (`Ctrl+D`), Quick Look (`Space`/`Enter`), Edit-on-Save (`Ctrl+E`), SSH command runner (`Ctrl+Shift+T`), persistent transfer history, and a New Profile "Test Connection" button.
 - An optional hardened stdio MCP server (`fery mcp`) for coding agents: read-only by default, requires `--root` or `--profile`, enforces segment-boundary and symlink/dangling-symlink `PathJail`, scrubs common secrets, caps output sizes, and never exposes a delete tool.
 
-Reproducible CLI benchmarks on Windows x64 (`v0.6.0` `fery.exe`, 9.63 MB, median of 3 runs via `docs/bench.ps1`):
-- `fery mcp` stateless `tools/list` round-trip: 51.2 ms
-- `fery sync` diff (50 vs 10 files, BLAKE3): 54.3 ms
-- `fery cp` 50x64 KiB `parallel=8`: 156.0 ms (644.0 ms with `--bandwidth 4M --checkpoint`)
-- `fery bench` 200x64 KiB BLAKE3: 3,759.8 ms (`parallel=1`) vs 953.8 ms (`parallel=8`)
+Reproducible CLI benchmarks on Windows x64 (`v0.7.0` `fery.exe`, 9.73 MB, median of 3 runs via `docs/bench.ps1`):
+- `fery completions powershell`: 15.6 ms
+- `fery mcp` stateless `tools/list` round-trip: 25.4 ms
+- `fery sync` diff (50 vs 10 files, BLAKE3): 52.1 ms (50.5 ms with `--exclude` globs)
+- `fery cp` 50x64 KiB `parallel=8`: 137.0 ms (591.2 ms with `--bandwidth 4M --checkpoint`)
+- `fery bench` 200x64 KiB BLAKE3: 3,252.3 ms (`parallel=1`) vs 736.3 ms (`parallel=8`)
 
 What it does not do yet:
 - Implicit FTPS (port 990) is not enabled by default; explicit FTPS (`AUTH TLS` + `PROT P`) is supported via `suppaftp` + `tokio-rustls-ring` with TLS session reuse.
@@ -51,7 +52,7 @@ Happy to answer questions about GPUI, OpenDAL, `russh`, or the MCP sandboxing de
 `Fery: MIT-licensed dual-pane SFTP/S3/R2/GCS/Azure file manager in pure safe Rust (GPUI 0.3 + OpenDAL + russh + hardened MCP)`
 
 **Body:**
-Sharing **Fery**, a multi-crate Rust 2024 project (`unsafe_code = "forbid"` workspace-wide) combining a native GPUI desktop client, a 9.63 MB CLI, and an opt-in stdio MCP server.
+Sharing **Fery**, a multi-crate Rust 2024 project (`unsafe_code = "forbid"` workspace-wide) combining a native GPUI desktop client, a 9.73 MB CLI, and an opt-in stdio MCP server.
 
 Architecture (`9` crates):
 - `fery-core`: domain types, `FeryUri` parser, `StorageBackend` trait, atomic writes, `ProfileStore`, and `keyring` OS keychain wrapper.
@@ -87,7 +88,7 @@ If you manage MinIO, Cloudflare R2, Backblaze B2, WebDAV (Nextcloud/ownCloud), o
 Why it might fit a homelab workflow:
 - **Zero plaintext secrets on disk:** Profiles store only references (SSH key paths, env var names, or OS keychain entries). Importing from FileZilla strips embedded passwords automatically and warns you.
 - **Delta sync diff before applying:** Preview `+upload`, `~update`, `=skip`, and `-delete` between local folders and buckets/SFTP trees with optional BLAKE3 hashing before copying a byte.
-- **Single 9.63 MB CLI binary + native GUI:** Same core handles `fery ls`, `fery cp` (with `--bandwidth`/`--checkpoint`), `fery sync`, `fery bench`, and an optional `fery mcp` server.
+- **Single 9.73 MB CLI binary + native GUI:** Same core handles `fery ls`, `fery cp` (with `--bandwidth`/`--checkpoint`), `fery sync` (with `--bandwidth`/`--exclude`/`--max-delete`), `fery completions`, `fery bench`, and an optional `fery mcp` server.
 - **Safe defaults for homelab agents:** `fery mcp` refuses to start without an explicit `--root` or `--profile`, stays read-only unless you pass `--allow-write`, never exposes a delete tool, jails paths against `..` and escaping symlinks, and scrubs common secrets (`AKIA`/`ASIA`, PEM keys, JWTs, `Bearer`, URL userinfo, `password=`).
 - **No telemetry, no account, no cloud relay:** Everything talks directly from your machine to your servers.
 

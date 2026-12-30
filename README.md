@@ -71,7 +71,7 @@ Profiles save only `AuthRef` handles (SSH key paths, agent, AWS profile names, e
 FileZilla still ships ad-bundled Windows installers and paywalls S3 behind Pro. Cyberduck drags a JVM around and takes hundreds of megabytes of RAM at idle. WinSCP is Windows-only, and Transmit is macOS-only.
 
 **Fery** is a clean, MIT-licensed alternative written in pure safe Rust:
-- **Dual-pane studio (`fery-desktop`):** Side-by-side browsing with `uniform_list` virtualization, multi-select (`Ctrl+Click`, `Shift+Click`, `Ctrl+A`), batch drag/copy/delete with confirmation summaries, clickable breadcrumbs, `Ctrl+L` path jump, `F2` inline file rename, persistent Transfer History, drag-and-drop queue with pause/resume/cancel/retry, sortable columns, live filter (`/` or `Ctrl+F`), Dark/Light themes, Command Palette (`Ctrl+K`), Settings (`Ctrl+,`), and **Test Connection** in the New Profile modal.
+- **Dual-pane studio (`fery-desktop`):** Side-by-side browsing with `uniform_list` virtualization, multi-select (`Ctrl+Click`, `Shift+Click`, `Ctrl+A`), batch drag/copy/delete with confirmation summaries, clickable breadcrumbs, `Ctrl+L` path jump, `F2` inline file and folder rename, persistent Transfer History, drag-and-drop queue with pause/resume/cancel/retry, sortable columns, live filter (`/` or `Ctrl+F`), Dark/Light themes, Command Palette (`Ctrl+K`), Settings (`Ctrl+,`), and **Test Connection** in the New Profile modal.
 - **Visual delta sync diff (`Ctrl+D`):** Compare folder-to-bucket trees (`+upload`, `~update`, `=skip`, `-delete`), optionally BLAKE3-verified, then apply in parallel with optional rate limiting and resumable checkpoints in `fery-transfer`.
 - **Quick Look preview (`Space` / `Enter`) & Edit-on-Save (`Ctrl+E`):** Preview text/code/logs or binary hex headers up to 256 KiB; edit remote files in your default app with atomic temp staging and auto-upload on save.
 - **SSH command runner (`Ctrl+Shift+T`):** Reuse the active `russh` session to run one-shot shell commands with bounded output capture.
@@ -121,7 +121,7 @@ Every screenshot is captured straight from the compiled **Fery** GPUI desktop bi
 
 ## Speed and footprint
 
-Measured end-to-end (full process spawn + disk I/O, median of 3 runs) on Windows x64 (`v0.6.0` `--release`, `fery.exe` **9.63 MB**, up from 7.87 MB in `v0.5.0` after adding `suppaftp`/`rustls` for pure-Rust FTPS) via [`docs/bench.ps1`](docs/bench.ps1) (raw output in [`docs/bench_results.json`](docs/bench_results.json)):
+Measured end-to-end (full process spawn + disk I/O, median of 3 runs) on Windows x64 (`v0.7.0` `--release`, `fery.exe` **9.73 MB**, up from 9.63 MB in `v0.6.0` after adding `clap_complete`, glob filtering, and sync flags) via [`docs/bench.ps1`](docs/bench.ps1) (raw output in [`docs/bench_results.json`](docs/bench_results.json)):
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/TargetZero1/fery/main/docs/speed.gif" alt="Animated Fery CLI benchmark chart" width="100%">
@@ -129,18 +129,20 @@ Measured end-to-end (full process spawn + disk I/O, median of 3 runs) on Windows
 
 | Operation | Median (ms) | Runs (ms) |
 | :--- | :---: | :---: |
-| Import SSH config (dry-run) | **31.0 ms** | 31.0, 30.0, 41.1 |
-| Import AWS/R2 config (dry-run) | **33.0 ms** | 29.3, 33.0, 35.3 |
-| Import FileZilla XML (strip passwords) | **46.5 ms** | 46.5, 46.0, 56.7 |
-| MCP `tools/list` (stateless `2026-07-28`) | **51.2 ms** | 50.6, 62.4, 51.2 |
-| Sync diff 50 vs 10 files (BLAKE3) | **54.3 ms** | 46.7, 54.3, 55.9 |
-| List 50-file directory | **59.4 ms** | 68.6, 59.4, 35.8 |
-| Copy 50×64 KiB `parallel=8` (BLAKE3) | **156.0 ms** | 150.6, 158.3, 156.0 |
-| Copy 50×64 KiB `--bandwidth 4M --checkpoint` | **644.0 ms** | 644.0, 658.4, 609.8 |
-| Bench 200×64 KiB `parallel=1` (BLAKE3) | **3,759.8 ms** | 3759.8, 4026.7, 3716.8 |
-| Bench 200×64 KiB `parallel=8` (BLAKE3) | **953.8 ms** | 953.8, 994.8, 884.5 |
+| Shell completions (`powershell`) | **15.6 ms** | 15.3, 16.5, 15.6 |
+| Import AWS/R2 config (dry-run) | **17.2 ms** | 17.2, 16.3, 19.0 |
+| Import FileZilla XML (strip passwords) | **20.8 ms** | 20.8, 20.7, 31.8 |
+| Import SSH config (dry-run) | **21.5 ms** | 21.5, 19.3, 30.7 |
+| List 50-file directory | **23.5 ms** | 23.1, 37.7, 23.5 |
+| MCP `tools/list` (stateless `2026-07-28`) | **25.4 ms** | 31.0, 25.1, 25.4 |
+| Sync diff 50 vs 10 `--exclude` globs | **50.5 ms** | 50.5, 44.9, 56.2 |
+| Sync diff 50 vs 10 files (BLAKE3) | **52.1 ms** | 52.1, 53.7, 46.4 |
+| Copy 50×64 KiB `parallel=8` (BLAKE3) | **137.0 ms** | 133.8, 141.4, 137.0 |
+| Copy 50×64 KiB `--bandwidth 4M --checkpoint` | **591.2 ms** | 594.6, 585.1, 591.2 |
+| Bench 200×64 KiB `parallel=1` (BLAKE3) | **3,252.3 ms** | 4618.1, 3252.3, 2512.2 |
+| Bench 200×64 KiB `parallel=8` (BLAKE3) | **736.3 ms** | 737.0, 710.3, 736.3 |
 
-On this local disk test, `parallel=8` cuts the 200×64 KiB BLAKE3-verified transfer time by **3.94×** compared to `parallel=1`. Remote SFTP/FTPS/S3 latency benefits even more from overlapping requests.
+On this local disk test, `parallel=8` cuts the 200×64 KiB BLAKE3-verified transfer time by **4.42×** compared to `parallel=1`. Remote SFTP/FTPS/S3 latency benefits even more from overlapping requests.
 
 ### UI framework spike (Phase 1 — 100,000 × 2 entries)
 

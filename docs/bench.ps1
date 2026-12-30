@@ -89,6 +89,12 @@ try {
         (Measure-Median "Sync diff 50 vs 10 files (BLAKE3)" {
             & $Bin sync $srcTree $syncTree --verify
         })
+        (Measure-Median "Sync diff 50 vs 10 --exclude globs" {
+            & $Bin sync $srcTree $syncTree --verify --exclude "file_04*.bin" --exclude "*.log"
+        })
+        (Measure-Median "Shell completions (powershell)" {
+            & $Bin completions powershell
+        })
         (Measure-Median "Copy 50x64 KiB parallel=8 (BLAKE3)" {
             & $Bin cp $srcTree $dstTree --parallel 8 --verify
         })
@@ -105,15 +111,17 @@ try {
     )
 
     $binName = [System.IO.Path]::GetFileName($Bin)
+    $binVersion = (& $Bin --version).Trim()
     $binSizeMb = [math]::Round((Get-Item $Bin).Length / 1MB, 2)
     Write-Output "Fery CLI Benchmark (median of 3 runs, Windows x64 --release)"
-    Write-Output "Binary: $binName ($binSizeMb MB)"
+    Write-Output "Version: $binVersion | Binary: $binName ($binSizeMb MB)"
     Write-Output ""
     $results | Format-Table -AutoSize
 
     if ($OutJson) {
         $doc = [ordered]@{
             timestamp_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            version       = $binVersion
             binary        = $binName
             binary_mb     = $binSizeMb
             platform      = "windows-x64"

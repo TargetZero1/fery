@@ -33,7 +33,7 @@ Fery ships incrementally with verified milestones rather than dumping an unteste
 - [x] Visual folder-to-bucket delta sync diff (size/mtime/BLAKE3 preview before apply)
 - [x] SSH command runner modal reusing active `russh` session
 - [x] Expand OpenDAL targets (GCS, Azure Blob)
-- [x] Desktop multi-select, batch copy/delete, clickable breadcrumbs, `Ctrl+L` path jump, `F2` inline file rename
+- [x] Desktop multi-select, batch copy/delete, clickable breadcrumbs, `Ctrl+L` path jump, `F2` inline file and folder rename
 - [x] Persistent Transfer History, New Profile **Test Connection**, bandwidth throttling, and resumable checkpoints
 - [x] Pure-Rust FTPS (`crates/fery-ftps` via `suppaftp` + `tokio-rustls-ring`, see `docs/adr/005-ftps-and-resumable-transfers.md`)
 
